@@ -11,7 +11,9 @@ import (
 
 var (
 	ErrNotFound = errors.New("not found")
-	ErrConflict = errors.New("already exists")
+	// ErrLookupUnavailable means the external film database did not answer properly.
+	ErrLookupUnavailable = errors.New("film lookup is unavailable")
+	ErrConflict          = errors.New("already exists")
 )
 
 type Movies interface {
@@ -69,7 +71,7 @@ type Activity interface {
 	Record(ctx context.Context, a model.Activity) error
 }
 
-// Metadata looks films up in an external database such as TMDB.
+// Metadata looks films up in an external database such as Wikipedia.
 type Metadata interface {
 	Search(ctx context.Context, query string) ([]model.MetadataResult, error)
 }

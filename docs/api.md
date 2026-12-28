@@ -84,13 +84,13 @@ Everything except `/health` and signing in needs a session, including `/assets`.
 | `PUT /admin/movies/{id}` | Replaces all fields. A new file name or format is queued again |
 | `DELETE /admin/movies/{id}` | Also removes its media record, watchlist entries and progress |
 | `GET /admin/media` | Every media file |
-| `GET /admin/capabilities` | `{"uploads": true}` when files are stored for real |
+| `GET /admin/capabilities` | `{"uploads": true, "lookup": true}`: whether files and film lookup are real |
 | `PUT /admin/movies/{id}/file?filename=` | The raw MKV or MP4 file as the body, with `Content-Length`. Replaces any earlier file. `501 no_storage` with mock data |
 | `GET /admin/users` | Accounts, without passwords |
 | `POST /admin/users` | `{"username", "name", "email", "password"}`. Always creates a viewer; name and email are optional |
 | `PUT /admin/users/{id}/password` | `{"password"}`. Signs that user out |
 | `DELETE /admin/users/{id}` | Also removes their list and progress |
-| `GET /admin/metadata/search?q=` | Mock TMDB lookup over eight fixed results |
+| `GET /admin/metadata/search?q=` | Up to six films from Wikipedia, best match first; a year at the end of `q` favours that year. `502` when Wikipedia fails. With mock data, eight sample results |
 
 Movie body for `POST` and `PUT`:
 

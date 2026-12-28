@@ -10,6 +10,24 @@ export async function fileProblem(file: File): Promise<string> {
 	return real ? '' : `This does not look like a real ${format} file.`;
 }
 
+/** The film's running time, or null when this browser cannot read the file. */
+export function minutesOf(file: File): Promise<number | null> {
+	return new Promise((resolve) => {
+		const video = document.createElement('video');
+		const url = URL.createObjectURL(file);
+		const done = () => {
+			clearTimeout(timer);
+			resolve(Number.isFinite(video.duration) ? Math.max(1, Math.round(video.duration / 60)) : null);
+			video.removeAttribute('src');
+			URL.revokeObjectURL(url);
+		};
+		const timer = setTimeout(done, 5000);
+		video.preload = 'metadata';
+		video.onloadedmetadata = video.onerror = done;
+		video.src = url;
+	});
+}
+
 export function formatOf(name: string): MediaFormat | undefined {
 	return /\.mp4$/i.test(name) ? 'MP4' : /\.mkv$/i.test(name) ? 'MKV' : undefined;
 }

@@ -18,6 +18,7 @@ router → middleware → handler → service → repository (interfaces)
 
 - `cmd/server/main.go` uses PostgreSQL and MinIO when both are configured, and mock data when neither is.
 - Schema changes go in a new numbered file in `repository/postgres/migrations`. Never edit one that has been released.
+- `wikipedia/` implements `repository.Metadata`: summaries and posters from Wikipedia, people and dates from Wikidata. Browsers load posters straight from `upload.wikimedia.org`.
 - An upload is streamed to MinIO under a new random key. Only then does the film switch to it and the old file get deleted, so a failed upload changes nothing. If a file cannot be deleted, the activity log says so.
 
 ## Frontend
@@ -40,7 +41,6 @@ routes → components → stores / player → services → api.ts → Go API
 
 | Next step | Where it goes | What stays the same |
 | --- | --- | --- |
-| **TMDB** | A client implementing `repository.Metadata`, with the key on the server | The lookup endpoint and form |
 | **Resumable uploads** | `service/files.go`. An interrupted upload currently starts over | Media records |
 | **FFmpeg** | A worker that probes stored files, fills in resolution and codecs, and converts what browsers cannot play | Media pages |
 | **HLS** | A `service.StreamResolver` that picks `direct` or `hls` by codec, and an `HlsEngine` in `createEngine` | Player controls, progress |

@@ -18,10 +18,11 @@ type Handler struct {
 	log           *slog.Logger
 	secureCookies bool
 	trustProxy    bool
+	realLookup    bool
 }
 
 func New(svc *service.Service, cfg config.Config, log *slog.Logger) *Handler {
-	return &Handler{svc: svc, log: log, secureCookies: cfg.SecureCookies, trustProxy: cfg.TrustProxy}
+	return &Handler{svc: svc, log: log, secureCookies: cfg.SecureCookies, trustProxy: cfg.TrustProxy, realLookup: cfg.Database.Host != ""}
 }
 
 // Service exposes the services to the router for session lookup.

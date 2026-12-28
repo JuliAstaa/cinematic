@@ -30,6 +30,6 @@
 
 <svelte:head><title>Add movie · Archive office</title></svelte:head>
 <AdminHeading title="Add movie" />
-{#if server.data}<MovieForm uploads={server.data.uploads} submitText="Add movie" onsave={save} />
+{#if server.data}<MovieForm uploads={server.data.uploads} lookup={server.data.lookup} submitText="Add movie" onsave={save} />
 {:else if server.error}<LoadError error={server.error} retry={server.reload} />
 {:else}<Skeleton class="h-96" />{/if}

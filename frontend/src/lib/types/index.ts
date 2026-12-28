@@ -166,3 +166,10 @@ export interface MovieInput {
 	featured: boolean;
 	media: { filename: string; format: MediaFormat; fileSize: number };
 }
+
+export interface Capabilities {
+	/** Film files are stored; otherwise only their names are. */
+	uploads: boolean;
+	/** Lookup searches Wikipedia; otherwise a few sample results. */
+	lookup: boolean;
+}

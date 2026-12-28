@@ -9,14 +9,17 @@
 	import type { MediaFormat, MetadataResult, MovieDetail, MovieInput } from '#lib/types/index.ts';
 	import FormField from '#lib/components/ui/FormField.svelte';
 	import ProgressRule from '#lib/components/ui/ProgressRule.svelte';
-	import { fileProblem, formatOf, uploadFile } from '#lib/services/upload.ts';
+	import { fileProblem, formatOf, minutesOf, uploadFile } from '#lib/services/upload.ts';
+	import { titleFromFilename } from '#lib/utils/filename.ts';
 	import { fileSize } from '#lib/utils/format.ts';
 	import MetadataLookup from './MetadataLookup.svelte';
 
-	let { movie, uploads, submitText, onsave }: {
+	let { movie, uploads, lookup: realLookup = false, submitText, onsave }: {
 		movie?: MovieDetail;
 		/** Whether the server stores real files. */
 		uploads: boolean;
+		/** Whether the server can look films up. */
+		lookup?: boolean;
 		submitText: string;
 		onsave: (input: MovieInput, upload?: (movieId: string) => Promise<unknown>) => Promise<void>;
 	} = $props();
@@ -47,7 +50,11 @@
 	let problem = $state('');
 	let saving = $state(false);
 	let file = $state.raw<File>();
+	let length = $state.raw<number | null>(null); // minutes, read from the chosen file
 	let sent = $state<number>(); // 0 to 1 while a file is uploading
+	let finder = $state<MetadataLookup>();
+	// A new film starts from its file, whose name usually says which film it is.
+	const fileFirst = $derived(uploads && realLookup && !movie);
 	const leaving = new AbortController();
 	onDestroy(() => leaving.abort());
 	beforeNavigate((to) => {
@@ -60,11 +67,10 @@
 
 	function fill(r: MetadataResult) {
 		Object.assign(form, {
-			title: r.title, originalTitle: r.originalTitle, overview: r.overview, releaseYear: r.releaseYear, runtime: r.runtime, genres: [...r.genres],
-			director: r.director, cast: r.cast.join(', '), rating: r.rating, posterUrl: r.posterUrl, backdropUrl: r.backdropUrl
+			title: r.title, originalTitle: r.originalTitle, overview: r.overview, releaseYear: r.releaseYear || null, runtime: r.runtime || length, genres: [...r.genres],
+			director: r.director, cast: r.cast.join(', '), rating: r.rating || null, posterUrl: r.posterUrl, backdropUrl: r.backdropUrl
 		});
 		errors = {};
-		element.scrollIntoView({ block: 'start' });
 	}
 
 	async function choose(chosen: File | undefined) {
@@ -73,6 +79,13 @@
 			const wrong = await fileProblem(chosen);
 			errors = { ...errors, 'media.filename': wrong };
 			file = wrong ? undefined : chosen;
+			length = file ? await minutesOf(file) : null;
+			form.runtime ||= length;
+			// Never replace something already typed or chosen.
+			if (file && fileFirst && !form.title.trim()) {
+				const best = await finder?.match(titleFromFilename(chosen.name));
+				if (best && !form.title.trim()) fill(best);
+			}
 			return;
 		}
 		// Simulated files: only the name and size are read.
@@ -115,10 +128,34 @@
 	}
 </script>
 
-{#if !movie}<div class="mb-10"><MetadataLookup onselect={fill} /></div>{/if}
+{#snippet media()}
+		<fieldset class="grid gap-5 sm:grid-cols-4">
+			<legend class="mb-4 font-display text-2xl font-bold">Media file</legend>
+			<label class="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 border border-dashed border-ink/60 bg-ivory/60 p-4 text-center transition-colors hover:bg-ivory has-focus-visible:outline-2 has-focus-visible:outline-burgundy sm:col-span-4">
+				<span class="flex items-center gap-2 font-medium"><Upload size={18} aria-hidden="true" /> Choose an MKV or MP4 file</span>
+				<span class="text-sm text-ink-soft [overflow-wrap:anywhere]">
+					{#if !uploads}Simulated upload: only the name and size are read. You can also type them below.
+					{:else if file}{file.name}, {fileSize(file.size)}. Uploads when you save.
+					{:else if movie?.media?.storagePath}Now: {movie.media.filename}, {fileSize(movie.media.fileSize)}. A new file replaces it.
+					{:else}Optional; you can add the file later. MP4 with H.264 and AAC plays in every browser.{/if}
+				</span>
+				<input type="file" accept=".mkv,.mp4" class="sr-only" disabled={saving} aria-invalid={uploads && errors['media.filename'] ? 'true' : undefined} onchange={(e) => choose(e.currentTarget.files?.[0])} />
+			</label>
+			{#if uploads}
+				{#if errors['media.filename']}<p role="alert" class="text-sm font-medium text-burgundy-deep sm:col-span-4">{errors['media.filename']}</p>{/if}
+			{:else}
+			<FormField label="File name" error={errors['media.filename']} class="sm:col-span-2">{#snippet control(a)}<input {...a} class="field" placeholder="rashomon-1950.mkv" bind:value={form.filename} />{/snippet}</FormField>
+			<FormField label="Format" error={errors['media.format']}>{#snippet control(a)}<select {...a} class="field" bind:value={form.format}><option>MKV</option><option>MP4</option></select>{/snippet}</FormField>
+			<FormField label="File size (GB)" error={errors['media.fileSize']}>{#snippet control(a)}<input {...a} class="field" type="number" inputmode="decimal" step="any" bind:value={form.gigabytes} />{/snippet}</FormField>
+			{/if}
+		</fieldset>
+{/snippet}
+
+{#if !movie}<div class="mb-10"><MetadataLookup bind:this={finder} real={realLookup} onselect={(r) => { fill(r); element.scrollIntoView({ block: 'start' }); }} /></div>{/if}
 
 <form bind:this={element} onsubmit={submit} novalidate class="grid scroll-mt-6 gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_16rem]">
 	<div class="grid gap-y-10">
+		{#if fileFirst}{@render media()}{/if}
 		<fieldset class="grid gap-x-5 gap-y-5 sm:grid-cols-6">
 			<legend class="mb-4 font-display text-2xl font-bold">Movie details</legend>
 			<FormField label="Movie title" error={errors.title} class="sm:col-span-3">{#snippet control(a)}<input {...a} class="field" bind:value={form.title} />{/snippet}</FormField>
@@ -148,26 +185,7 @@
 			<FormField label="Backdrop URL" error={errors.backdropUrl}>{#snippet control(a)}<input {...a} class="field" inputmode="url" bind:value={form.backdropUrl} />{/snippet}</FormField>
 		</fieldset>
 
-		<fieldset class="grid gap-5 sm:grid-cols-4">
-			<legend class="mb-4 font-display text-2xl font-bold">Media file</legend>
-			<label class="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 border border-dashed border-ink/60 bg-ivory/60 p-4 text-center transition-colors hover:bg-ivory has-focus-visible:outline-2 has-focus-visible:outline-burgundy sm:col-span-4">
-				<span class="flex items-center gap-2 font-medium"><Upload size={18} aria-hidden="true" /> Choose an MKV or MP4 file</span>
-				<span class="text-sm text-ink-soft [overflow-wrap:anywhere]">
-					{#if !uploads}Simulated upload: only the name and size are read. You can also type them below.
-					{:else if file}{file.name}, {fileSize(file.size)}. Uploads when you save.
-					{:else if movie?.media?.storagePath}Now: {movie.media.filename}, {fileSize(movie.media.fileSize)}. A new file replaces it.
-					{:else}Optional; you can add the file later. MP4 with H.264 and AAC plays in every browser.{/if}
-				</span>
-				<input type="file" accept=".mkv,.mp4" class="sr-only" disabled={saving} aria-invalid={uploads && errors['media.filename'] ? 'true' : undefined} onchange={(e) => choose(e.currentTarget.files?.[0])} />
-			</label>
-			{#if uploads}
-				{#if errors['media.filename']}<p role="alert" class="text-sm font-medium text-burgundy-deep sm:col-span-4">{errors['media.filename']}</p>{/if}
-			{:else}
-			<FormField label="File name" error={errors['media.filename']} class="sm:col-span-2">{#snippet control(a)}<input {...a} class="field" placeholder="rashomon-1950.mkv" bind:value={form.filename} />{/snippet}</FormField>
-			<FormField label="Format" error={errors['media.format']}>{#snippet control(a)}<select {...a} class="field" bind:value={form.format}><option>MKV</option><option>MP4</option></select>{/snippet}</FormField>
-			<FormField label="File size (GB)" error={errors['media.fileSize']}>{#snippet control(a)}<input {...a} class="field" type="number" inputmode="decimal" step="any" bind:value={form.gigabytes} />{/snippet}</FormField>
-			{/if}
-		</fieldset>
+		{#if !fileFirst}{@render media()}{/if}
 
 		<label class="flex cursor-pointer items-center gap-3"><input type="checkbox" class="size-5 accent-burgundy" bind:checked={form.featured} /> Feature this movie on the front page</label>
 

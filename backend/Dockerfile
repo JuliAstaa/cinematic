@@ -7,6 +7,7 @@ COPY internal internal
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /server ./cmd/server
 
 FROM alpine:3
+RUN apk add --no-cache ca-certificates
 COPY --from=build /server /server
 # Inside the container network only; Compose does not publish this port.
 ENV CINEMATHEQUE_ADDR=0.0.0.0:8080 CINEMATHEQUE_DATA_DIR=/data

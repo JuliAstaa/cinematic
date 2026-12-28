@@ -2,7 +2,7 @@
 
 **The Vintage Film Archive.** A self-hosted library for watching and managing your own films, styled after 1980s and 1990s film magazines.
 
-A SvelteKit client and a Go REST API, with films and accounts in PostgreSQL and film files in MinIO. Without those two it runs on built-in **mock data**, which is the quickest way to try it. There is no TMDB access or transcoding yet: movie lookup uses sample results, and uploaded files play only if the browser supports them (MP4 with H.264 and AAC is safest).
+A SvelteKit client and a Go REST API, with films and accounts in PostgreSQL and film files in MinIO. Without those two it runs on built-in **mock data**, which is the quickest way to try it. Film details and posters are looked up on Wikipedia, without an account or key. There is no transcoding yet: uploaded files play only if the browser supports them (MP4 with H.264 and AAC is safest).
 
 ## Run it
 

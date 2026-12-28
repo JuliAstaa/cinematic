@@ -54,8 +54,8 @@
 				<h1 class="text-4xl leading-[1.05] font-black sm:text-6xl">{movie.title}</h1>
 				{#if movie.originalTitle !== movie.title}<p class="mt-2 font-serif text-lg italic">{movie.originalTitle}</p>{/if}
 				<p class="numerals mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
-					<span>{movie.releaseYear}</span><span aria-hidden="true">·</span><span>{runtime(movie.runtime)}</span><span aria-hidden="true">·</span>
-					<span class="inline-flex items-center gap-1.5"><Star size={16} class="text-burgundy" fill="currentColor" aria-hidden="true" /><span class="sr-only">Rating</span>{movie.rating.toFixed(1)} out of 10</span>
+					<span>{movie.releaseYear}</span><span aria-hidden="true">·</span><span>{runtime(movie.runtime)}</span>
+					{#if movie.rating}<span aria-hidden="true">·</span><span class="inline-flex items-center gap-1.5"><Star size={16} class="text-burgundy" fill="currentColor" aria-hidden="true" /><span class="sr-only">Rating</span>{movie.rating.toFixed(1)} out of 10</span>{/if}
 				</p>
 				<div class="mt-6 flex flex-wrap gap-3">
 					<PlayButton {movie} resume={Boolean(progress)} />
@@ -91,7 +91,7 @@
 			<section class="mt-14">
 				<SectionHeading title="Available media" />
 				<dl class="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
-					{#each [['Format', m.format], ['Resolution', m.resolution || 'Pending'], ['Video', m.videoCodec || 'Pending'], ['Audio', m.audioCodec || 'Pending'], ['File size', fileSize(m.fileSize)]] as [term, value] (term)}
+					{#each [['Format', m.format], ['Resolution', m.resolution], ['Video', m.videoCodec], ['Audio', m.audioCodec], ['File size', m.fileSize ? fileSize(m.fileSize) : '']].filter(([, v]) => v || m.status !== 'ready').map(([t, v]) => [t, v || 'Pending']) as [term, value] (term)}
 						<div><dt class="text-sm text-ink-soft">{term}</dt><dd class="numerals mt-0.5 font-medium">{value}</dd></div>
 					{/each}
 					<div><dt class="text-sm text-ink-soft">Status</dt><dd class="mt-0.5"><MediaStatusLabel status={m.status} /></dd></div>

@@ -8,7 +8,7 @@ import (
 	"cinematheque/internal/repository"
 )
 
-// Metadata imitates a TMDB search over a fixed set of results. It never uses the network.
+// Metadata imitates a film search over a fixed set of results. It never uses the network.
 type Metadata struct{}
 
 func NewMetadata() repository.Metadata { return Metadata{} }
@@ -29,7 +29,7 @@ func result(id int, slug, title, original, director string, year, runtime int, r
 		Genres: genres, Director: director, Cast: cast, Rating: rating, PosterURL: artwork("posters", slug), BackdropURL: artwork("backdrops", slug)}
 }
 
-// The IDs are placeholders, not real TMDB identifiers.
+// The IDs are placeholders, not real identifiers.
 var catalogue = []model.MetadataResult{
 	result(9001, "rear-window-1954", "Rear Window", "Rear Window", "Alfred Hitchcock", 1954, 112, 8.5, []string{"Mystery", "Thriller"},
 		[]string{"James Stewart", "Grace Kelly", "Thelma Ritter", "Raymond Burr"},

@@ -48,6 +48,10 @@ The server needs Docker with the Compose plugin. Images are built there, so its 
 
 Open http://10.20.30.12:8090 and sign in as `herbst`. The password in `.env` is only read while no admin exists, so you can delete it afterwards. Add other people under **Admin → Users**.
 
+## Film details
+
+Choosing a video in **Add movie** fills in the form from Wikipedia. Name files like `Diary of a Wimpy Kid 2010.mp4`; the year helps to find the right film. The server needs internet access for this, and viewers need it to see the posters.
+
 ## Everyday commands
 
 ```sh

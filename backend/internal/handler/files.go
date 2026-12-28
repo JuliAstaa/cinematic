@@ -7,9 +7,9 @@ import (
 	"cinematheque/internal/middleware"
 )
 
-// Capabilities tells the admin pages whether files are real or simulated.
+// Capabilities tells the admin pages whether files and film lookup are real or simulated.
 func (h *Handler) Capabilities(w http.ResponseWriter, _ *http.Request) {
-	ok(w, map[string]bool{"uploads": h.svc.Files != nil})
+	ok(w, map[string]bool{"uploads": h.svc.Files != nil, "lookup": h.realLookup})
 }
 
 // UploadFile takes the raw file as the request body, so nothing is held on disk or in memory.

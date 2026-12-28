@@ -1,11 +1,11 @@
-import type { Dashboard, MediaEntry, MetadataResult, MovieDetail, MovieInput, MovieQuery, Page, User, UserInput } from '#lib/types/index.ts';
+import type { Capabilities, Dashboard, MediaEntry, MetadataResult, MovieDetail, MovieInput, MovieQuery, Page, User, UserInput } from '#lib/types/index.ts';
 import { get, request } from './api.ts';
 
 const movie = (id: string) => `/admin/movies/${encodeURIComponent(id)}`;
 
 export const getDashboard = () => get<Dashboard>('/admin/dashboard');
-/** Whether films can really be uploaded, or the server only simulates files. */
-export const getCapabilities = () => get<{ uploads: boolean }>('/admin/capabilities');
+/** What is real on this server, and what is simulated. */
+export const getCapabilities = () => get<Capabilities>('/admin/capabilities');
 export const listMedia = () => get<MediaEntry[]>('/admin/media');
 export const searchMetadata = (q: string) => get<MetadataResult[]>('/admin/metadata/search', { q });
 

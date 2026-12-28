@@ -60,6 +60,9 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		WriteError(w, http.StatusTooManyRequests, "too_many_attempts", "Too many failed attempts. Wait 15 minutes, then try again.")
 	case errors.Is(err, service.ErrProtected):
 		WriteError(w, http.StatusConflict, "protected_account", "An admin account cannot be deleted.")
+	case errors.Is(err, repository.ErrLookupUnavailable):
+		h.log.Warn("film lookup failed", "error", err)
+		WriteError(w, http.StatusBadGateway, "lookup_unavailable", "Wikipedia is not answering. Try again in a minute, or fill in the form by hand.")
 	case errors.Is(err, service.ErrNoStorage):
 		WriteError(w, http.StatusNotImplemented, "no_storage", "File storage is not set up on this server.")
 	case errors.Is(err, service.ErrNotReady):
