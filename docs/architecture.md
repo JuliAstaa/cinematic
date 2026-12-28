@@ -19,6 +19,7 @@ router → middleware → handler → service → repository (interfaces)
 - `cmd/server/main.go` uses PostgreSQL and MinIO when both are configured, and mock data when neither is.
 - Schema changes go in a new numbered file in `repository/postgres/migrations`. Never edit one that has been released.
 - `wikipedia/` implements `repository.Metadata`: summaries and posters from Wikipedia, people and dates from Wikidata. Browsers load posters straight from `upload.wikimedia.org`.
+- `opensubtitles/` implements `repository.SubtitleSource` through Stremio's public add-ons, which need no account but are not guaranteed to stay. `subtitle/` reads SRT and VTT. Dialogue is kept in PostgreSQL as JSON, so it goes when the film does.
 - An upload is streamed to MinIO under a new random key. Only then does the film switch to it and the old file get deleted, so a failed upload changes nothing. If a file cannot be deleted, the activity log says so.
 
 ## Frontend
@@ -47,4 +48,4 @@ routes → components → stores / player → services → api.ts → Go API
 | **Persistent sessions** | Move `service/sessions.go` behind a repository, so restarts do not sign people out | Cookie, login page |
 | **HTTPS** | A domain or internal certificate in `frontend/Caddyfile`; containers are described in [deployment](deployment.md) | Everything else |
 
-Real subtitles, audio tracks and quality levels should be applied inside the engine. Today those choices are only stored in the controller, and subtitles come from `lib/mock/subtitles.ts`.
+`player/subtitles.svelte.ts` loads and times subtitles. The demo reel also offers sample lines from `lib/mock/subtitles.ts`. Audio tracks and quality levels should be applied inside the engine; today those choices are only stored in the controller.

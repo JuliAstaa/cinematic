@@ -20,6 +20,7 @@ type Store struct {
 	now       model.Clock
 	movies    []model.Movie
 	media     []model.MediaFile
+	subtitles []storedSubtitle
 	watchlist []model.WatchlistItem
 	progress  []model.WatchProgress
 	activity  []model.Activity
@@ -214,6 +215,7 @@ func (r movies) Delete(_ context.Context, id string) error {
 		}
 		return false
 	})
+	r.s.subtitles = slices.DeleteFunc(r.s.subtitles, func(x storedSubtitle) bool { return x.MovieID == id })
 	r.s.watchlist = slices.DeleteFunc(r.s.watchlist, func(w model.WatchlistItem) bool { return w.MovieID == id })
 	r.s.progress = slices.DeleteFunc(r.s.progress, func(p model.WatchProgress) bool { return p.MovieID == id })
 	return nil

@@ -15,6 +15,7 @@ import (
 
 	"cinematheque/internal/config"
 	"cinematheque/internal/handler"
+	"cinematheque/internal/opensubtitles"
 	"cinematheque/internal/repository/file"
 	"cinematheque/internal/repository/mock"
 	"cinematheque/internal/repository/postgres"
@@ -106,7 +107,7 @@ func open(ctx context.Context, cfg config.Config, log *slog.Logger) (service.Dep
 			return deps, nil, err
 		}
 		s := mock.NewStore(time.Now)
-		deps.Movies, deps.Media, deps.Users, deps.Watchlist, deps.Progress, deps.Activity = s.Movies(), s.Media(), users, s.Watchlist(), s.Progress(), s.Activity()
+		deps.Movies, deps.Media, deps.Subtitles, deps.Users, deps.Watchlist, deps.Progress, deps.Activity = s.Movies(), s.Media(), s.Subtitles(), users, s.Watchlist(), s.Progress(), s.Activity()
 		deps.Streams, deps.StorageCapacity = service.DemoReel{}, cfg.StorageCapacity
 		log.Info("using mock data")
 		return deps, func() {}, nil
@@ -120,8 +121,9 @@ func open(ctx context.Context, cfg config.Config, log *slog.Logger) (service.Dep
 	if err != nil {
 		return deps, nil, fmt.Errorf("open PostgreSQL at %s: %w", cfg.Database.Host, err)
 	}
-	deps.Movies, deps.Media, deps.Users, deps.Watchlist, deps.Progress, deps.Activity = s.Movies(), s.Media(), s.Users(), s.Watchlist(), s.Progress(), s.Activity()
+	deps.Movies, deps.Media, deps.Subtitles, deps.Users, deps.Watchlist, deps.Progress, deps.Activity = s.Movies(), s.Media(), s.Subtitles(), s.Users(), s.Watchlist(), s.Progress(), s.Activity()
 	deps.Streams, deps.Files, deps.Metadata = service.StoredFiles{}, files, wikipedia.New()
+	deps.OnlineSubtitles = opensubtitles.New()
 	if cfg.SampleData {
 		n, err := mock.CopySamples(ctx, s.Movies())
 		if err != nil {

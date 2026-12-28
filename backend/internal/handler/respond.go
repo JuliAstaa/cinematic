@@ -63,6 +63,11 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, repository.ErrLookupUnavailable):
 		h.log.Warn("film lookup failed", "error", err)
 		WriteError(w, http.StatusBadGateway, "lookup_unavailable", "Wikipedia is not answering. Try again in a minute, or fill in the form by hand.")
+	case errors.Is(err, repository.ErrSubtitlesUnavailable):
+		h.log.Warn("subtitle search failed", "error", err)
+		WriteError(w, http.StatusBadGateway, "subtitles_unavailable", "The subtitle service is not answering. Try again in a minute, or upload a file.")
+	case errors.Is(err, service.ErrNoOnlineSubtitles):
+		WriteError(w, http.StatusNotImplemented, "no_online_subtitles", "Online subtitles are not set up on this server.")
 	case errors.Is(err, service.ErrNoStorage):
 		WriteError(w, http.StatusNotImplemented, "no_storage", "File storage is not set up on this server.")
 	case errors.Is(err, service.ErrNotReady):

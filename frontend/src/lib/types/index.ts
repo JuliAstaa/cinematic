@@ -108,6 +108,29 @@ export interface Page<T> {
 export interface Track {
 	id: string;
 	label: string;
+	/** Set on stored subtitles, whose text comes from the server. */
+	language?: string;
+}
+export interface Cue {
+	/** Seconds. */
+	start: number;
+	end: number;
+	text: string;
+}
+export interface Subtitle {
+	id: string;
+	movieId: string;
+	language: string;
+	label: string;
+	filename: string;
+	/** Empty when the file was uploaded. */
+	onlineId: string;
+	addedAt: string;
+}
+export interface SubtitleSearch {
+	/** Null when the film was not recognised. */
+	film: { imdbId: string; title: string; year: number } | null;
+	results: { id: string; language: string; label: string; release: string }[];
 }
 export interface Playback {
 	movie: Movie;
@@ -170,6 +193,6 @@ export interface MovieInput {
 export interface Capabilities {
 	/** Film files are stored; otherwise only their names are. */
 	uploads: boolean;
-	/** Lookup searches Wikipedia; otherwise a few sample results. */
+	/** Lookup searches Wikipedia, and subtitles can be found online; otherwise a few sample results. */
 	lookup: boolean;
 }

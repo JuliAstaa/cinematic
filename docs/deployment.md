@@ -52,6 +52,10 @@ Open http://10.20.30.12:8090 and sign in as `herbst`. The password in `.env` is 
 
 Choosing a video in **Add movie** fills in the form from Wikipedia. Name files like `Diary of a Wimpy Kid 2010.mp4`; the year helps to find the right film. The server needs internet access for this, and viewers need it to see the posters.
 
+## Subtitles
+
+Open **Admin → Movies → Edit** and go to **Subtitles** to upload an SRT or VTT file, or search OpenSubtitles. If the words come too early or late, correct the timing in the player's settings; each browser remembers its own correction.
+
 ## Everyday commands
 
 ```sh
@@ -71,7 +75,8 @@ docker compose restart api             # signs out anyone still using the old on
 ## Security
 
 - Every page, picture and video needs a signed-in account. Only the admin can create accounts, and new ones are viewers.
-- Traffic is plain HTTP, so passwords can be read by others on the network. Keep this on a trusted LAN or VPN and do not forward the port to the internet. For HTTPS, add a certificate in `frontend/Caddyfile` and set `SECURE_COOKIES=true`.
+- Port 8090 is plain HTTP. Keep it on a trusted LAN or VPN such as Tailscale, and do not forward it to the internet. `SECURE_COOKIES=true` stops sign-in from working at this address.
+- For visitors from outside, use Cloudflare Tunnel with the service `http://10.20.30.12:8090`, and turn on **Always Use HTTPS** in Cloudflare. Failed sign-ins are counted per visitor. Cloudflare's Free plan refuses uploads over 100 MB, so add films at the address above instead.
 
 - Give the MinIO key access to the `cinematic` bucket only, and leave the bucket private.
 - The link to MinIO is plain HTTP unless `CINEMATHEQUE_S3_TLS` is `true`.

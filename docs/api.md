@@ -58,6 +58,7 @@ Everything except `/health` and signing in needs a session, including `/assets`.
 | `GET /movies/featured` | The featured movie, or the best rated if none is marked |
 | `GET /movies/{id}` | A movie with its `media` |
 | `GET /movies/{id}/playback` | Stream source, duration, resume position and tracks |
+| `GET /movies/{id}/subtitles/{subtitle}` | The dialogue: `[{"start": 1.0, "end": 2.5, "text": "Halo"}]`, in seconds |
 | `GET /genres` | `[{"name": "Drama", "count": 10}]` |
 | `GET /users` | Accounts; admin only, same as `/admin/users` |
 
@@ -86,6 +87,11 @@ Everything except `/health` and signing in needs a session, including `/assets`.
 | `GET /admin/media` | Every media file |
 | `GET /admin/capabilities` | `{"uploads": true, "lookup": true}`: whether files and film lookup are real |
 | `PUT /admin/movies/{id}/file?filename=` | The raw MKV or MP4 file as the body, with `Content-Length`. Replaces any earlier file. `501 no_storage` with mock data |
+| `GET /admin/movies/{id}/subtitles` | The film's subtitles |
+| `POST /admin/movies/{id}/subtitles?filename=&language=` | The raw SRT or VTT file as the body, up to 5 MB. `language` is a code such as `id` |
+| `GET /admin/movies/{id}/subtitles/search?imdb=` | OpenSubtitles results, best guesses first. `imdb` is an optional IMDb link; otherwise title and year are used, and `film` is null when they match nothing. `502` when the service fails, `501` with mock data |
+| `POST /admin/movies/{id}/subtitles/online` | `{"imdbId", "id"}` from the search. `409` if already added |
+| `DELETE /admin/movies/{id}/subtitles/{subtitle}` | |
 | `GET /admin/users` | Accounts, without passwords |
 | `POST /admin/users` | `{"username", "name", "email", "password"}`. Always creates a viewer; name and email are optional |
 | `PUT /admin/users/{id}/password` | `{"password"}`. Signs that user out |

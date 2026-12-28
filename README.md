@@ -55,7 +55,7 @@ The API tests use mock data. To run the same tests on PostgreSQL, set `CINEMATHE
 | `CINEMATHEQUE_S3_ENDPOINT`, `_BUCKET`, `_ACCESS_KEY`, `_SECRET_KEY`, `_TLS` | API; set together with the database | Bucket `cinematic`, TLS `false` |
 | `CINEMATHEQUE_SAMPLE_DATA` | API; `true` fills an empty database with sample films | `false` |
 | `CINEMATHEQUE_SECURE_COOKIES` | API; set `true` behind HTTPS | `false` |
-| `CINEMATHEQUE_TRUST_PROXY` | API; read client addresses from `X-Forwarded-For` | `false` |
+| `CINEMATHEQUE_TRUST_PROXY` | API; read client addresses from `CF-Connecting-IP` (Cloudflare Tunnel) or `X-Forwarded-For` | `false` |
 | `CINEMATHEQUE_ALLOWED_ORIGINS` | API; other sites allowed to call it | ports 5180 and 4180 on `localhost` and `127.0.0.1` |
 | `VITE_API_URL` | Client, at build time | Empty: the same address as the site |
 

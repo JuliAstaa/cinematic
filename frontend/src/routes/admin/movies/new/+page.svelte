@@ -23,7 +23,9 @@
 			toasts.show(`Added ${movie.title}, but not its file. ${error.message} Choose the file again.`, { tone: 'error' });
 			return goto(`/admin/movies/${movie.id}/edit`);
 		}
-		toasts.show(server.data?.uploads ? `Added ${movie.title}` : `Added ${movie.title}. Its file is queued for processing.`);
+		toasts.show(server.data?.uploads ? `Added ${movie.title}` : `Added ${movie.title}. Its file is queued for processing.`, {
+			action: { label: 'Add subtitles', run: () => void goto(`/admin/movies/${movie.id}/edit#subtitles`) }
+		});
 		await goto('/admin/movies');
 	}
 </script>

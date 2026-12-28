@@ -3,6 +3,7 @@ import { assetUrl } from '#lib/services/api.ts';
 import { saveProgress } from '#lib/services/library.ts';
 import type { Playback } from '#lib/types/index.ts';
 import { createEngine, type PlaybackEngine } from './engine.ts';
+import { Subtitles } from './subtitles.svelte.ts';
 
 const SAVE_EVERY = 10; // seconds of film between saves
 export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -17,10 +18,10 @@ export class PlayerController {
 	muted = $state(false);
 	speed = $state(1);
 	error = $state('');
-	subtitle = $state('off');
 	audio = $state('');
 	quality = $state('');
 
+	readonly subtitles: Subtitles;
 	#engine: PlaybackEngine | undefined;
 	#video: HTMLVideoElement | undefined;
 	#saved: number;
@@ -28,6 +29,7 @@ export class PlayerController {
 	#touched = false; // nothing is recorded until the viewer actually plays
 
 	constructor(readonly playback: Playback) {
+		this.subtitles = new Subtitles(playback);
 		this.position = this.#saved = playback.resumePosition;
 		this.#length = playback.duration;
 		this.audio = playback.audioTracks[0]?.id ?? '';
@@ -87,7 +89,10 @@ export class PlayerController {
 		};
 		for (const [name, handler] of Object.entries(on)) video.addEventListener(name, handler);
 
+		const detachSubtitles = this.subtitles.attach(video);
+
 		return () => {
+			detachSubtitles();
 			this.save();
 			for (const [name, handler] of Object.entries(on)) video.removeEventListener(name, handler);
 			this.#engine?.destroy();

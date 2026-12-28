@@ -14,6 +14,8 @@ var (
 	// ErrLookupUnavailable means the external film database did not answer properly.
 	ErrLookupUnavailable = errors.New("film lookup is unavailable")
 	ErrConflict          = errors.New("already exists")
+	// ErrSubtitlesUnavailable means the online subtitle service did not answer properly.
+	ErrSubtitlesUnavailable = errors.New("online subtitles are unavailable")
 )
 
 type Movies interface {
@@ -36,6 +38,15 @@ type Media interface {
 	// Replace sets a film's file and returns the one it had, if any. It returns
 	// ErrNotFound when the film does not exist.
 	Replace(ctx context.Context, f model.MediaFile) (old model.MediaFile, err error)
+}
+
+type Subtitles interface {
+	// List returns a film's subtitles, oldest first, without their text.
+	List(ctx context.Context, movieID string) ([]model.Subtitle, error)
+	Cues(ctx context.Context, movieID, id string) ([]model.Cue, error)
+	// Add returns ErrNotFound when the film does not exist.
+	Add(ctx context.Context, s model.Subtitle, cues []model.Cue) error
+	Remove(ctx context.Context, movieID, id string) error
 }
 
 type Users interface {
@@ -74,4 +85,12 @@ type Activity interface {
 // Metadata looks films up in an external database such as Wikipedia.
 type Metadata interface {
 	Search(ctx context.Context, query string) ([]model.MetadataResult, error)
+}
+
+// SubtitleSource finds subtitles online by IMDb number.
+type SubtitleSource interface {
+	// Film returns ErrNotFound when no film fits the title and year.
+	Film(ctx context.Context, title string, year int) (model.FilmMatch, error)
+	Search(ctx context.Context, imdbID string) ([]model.OnlineSubtitle, error)
+	Download(ctx context.Context, imdbID, id string) (model.OnlineSubtitle, []byte, error)
 }

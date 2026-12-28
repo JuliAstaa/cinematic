@@ -24,6 +24,8 @@ func (e *ValidationError) Error() string { return fmt.Sprintf("%d invalid field(
 type Deps struct {
 	Movies          repository.Movies
 	Media           repository.Media
+	Subtitles       repository.Subtitles
+	OnlineSubtitles repository.SubtitleSource // nil turns online search off
 	Users           repository.Users
 	Watchlist       repository.Watchlist
 	Progress        repository.Progress

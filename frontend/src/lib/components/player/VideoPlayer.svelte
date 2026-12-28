@@ -14,7 +14,6 @@
 	import VolumeX from '@lucide/svelte/icons/volume-x';
 	import { onMount, untrack } from 'svelte';
 	import Button from '#lib/components/ui/Button.svelte';
-	import { sampleCue } from '#lib/mock/subtitles.ts';
 	import { PlayerController } from '#lib/player/controller.svelte.ts';
 	import type { Playback } from '#lib/types/index.ts';
 	import { timecode } from '#lib/utils/format.ts';
@@ -33,10 +32,10 @@
 	let video: HTMLVideoElement;
 	let idle: ReturnType<typeof setTimeout>;
 
-	const cue = $derived(player.subtitle === 'off' ? '' : sampleCue(player.subtitle, player.position));
+	const cue = $derived(player.subtitles.at(player.position));
 	const showControls = $derived(active || !player.playing || settings);
 	const back = $derived(`/movies/${playback.movie.id}`);
-	const control = 'grid size-11 shrink-0 place-items-center transition-colors hover:bg-ivory/15 focus-visible:outline-mustard';
+	const control = 'grid size-11 shrink-0 place-items-center transition-colors hover:bg-ivory/15 focus-visible:outline-mustard disabled:opacity-40';
 
 	function wake() {
 		active = true;
@@ -54,9 +53,6 @@
 		else if (frame.requestFullscreen) void frame.requestFullscreen().catch(() => {});
 		// iPhones only allow the video element itself to go full screen.
 		else (video as HTMLVideoElement & { webkitEnterFullscreen?: () => void }).webkitEnterFullscreen?.();
-	}
-	function toggleSubtitles() {
-		player.subtitle = player.subtitle === 'off' ? (playback.subtitles[0]?.id ?? 'off') : 'off';
 	}
 
 	function onkeydown(event: KeyboardEvent) {
@@ -78,7 +74,7 @@
 			ArrowDown: () => player.setVolume(player.volume - 0.1),
 			m: () => player.toggleMute(),
 			f: toggleFullscreen,
-			c: toggleSubtitles
+			c: () => player.subtitles.toggle()
 		};
 		const action = actions[event.key];
 		if (!action) return;
@@ -101,7 +97,7 @@
 	<video bind:this={video} {@attach player.attach} playsinline preload="auto" class="size-full object-contain" onclick={() => (settings ? (settings = false) : player.toggle())}></video>
 
 	{#if cue}
-		<p class="pointer-events-none absolute inset-x-6 text-center font-serif text-lg leading-snug transition-[bottom] sm:text-2xl {showControls ? 'bottom-36' : 'bottom-10'}" aria-hidden="true"><span class="box-decoration-clone bg-night/80 px-2 py-0.5">{cue}</span></p>
+		<p class="pointer-events-none absolute inset-x-6 text-center font-serif text-lg leading-snug whitespace-pre-line transition-[bottom] sm:text-2xl {showControls ? 'bottom-36' : 'bottom-10'}" aria-hidden="true"><span class="box-decoration-clone bg-night/80 px-2 py-0.5">{cue}</span></p>
 	{/if}
 
 	<header class="absolute inset-x-0 top-0 z-30 flex items-center gap-3 bg-linear-to-b from-night/90 to-transparent p-3 pb-10 transition-opacity sm:p-5 sm:pb-12 {showControls ? '' : 'opacity-0'}">
@@ -154,8 +150,8 @@
 			</div>
 			<p class="numerals ml-2 text-sm whitespace-nowrap sm:ml-4">{timecode(player.position)}<span class="text-ivory/75">{' / '}{timecode(player.duration)}</span></p>
 			<div class="ml-auto flex">
-				<button class="{control} hidden! sm:grid!" aria-label="Subtitles" aria-pressed={player.subtitle !== 'off'} onclick={toggleSubtitles}>
-					{#if player.subtitle === 'off'}<CaptionsOff size={22} />{:else}<Captions size={22} class="text-mustard" />{/if}
+				<button class="{control} hidden! sm:grid!" aria-label="Subtitles" aria-pressed={player.subtitles.selected !== 'off'} disabled={!playback.subtitles.length} onclick={() => player.subtitles.toggle()}>
+					{#if player.subtitles.selected === 'off'}<CaptionsOff size={22} />{:else}<Captions size={22} class="text-mustard" />{/if}
 				</button>
 				<button class={control} aria-label="Playback settings" aria-expanded={settings} aria-controls="player-settings" onclick={() => (settings = !settings)}><Settings size={22} /></button>
 				<button class={control} aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} onclick={toggleFullscreen}>{#if fullscreen}<Minimize size={22} />{:else}<Maximize size={22} />{/if}</button>

@@ -46,6 +46,7 @@ func (s *Store) Close() { s.db.Close() }
 
 func (s *Store) Movies() repository.Movies       { return movies{s.db} }
 func (s *Store) Media() repository.Media         { return media{s.db} }
+func (s *Store) Subtitles() repository.Subtitles { return subtitles{s.db} }
 func (s *Store) Users() repository.Users         { return users{s.db} }
 func (s *Store) Watchlist() repository.Watchlist { return watchlist{s.db} }
 func (s *Store) Progress() repository.Progress   { return progress{s.db} }

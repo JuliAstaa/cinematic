@@ -48,11 +48,11 @@ func start(t *testing.T, storage bool) *api {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deps := service.Deps{Movies: s.Movies(), Media: s.Media(), Users: users, Watchlist: s.Watchlist(), Progress: s.Progress(),
+	deps := service.Deps{Movies: s.Movies(), Media: s.Media(), Subtitles: s.Subtitles(), OnlineSubtitles: onlineSubtitles{}, Users: users, Watchlist: s.Watchlist(), Progress: s.Progress(),
 		Activity: s.Activity(), Metadata: mock.NewMetadata(), Streams: service.DemoReel{}, Now: clock, StorageCapacity: 2e12, HashIterations: 1000}
 	if testDatabase != "" {
 		db := freshDatabase(t)
-		deps.Movies, deps.Media, deps.Users, deps.Watchlist, deps.Progress, deps.Activity = db.Movies(), db.Media(), db.Users(), db.Watchlist(), db.Progress(), db.Activity()
+		deps.Movies, deps.Media, deps.Subtitles, deps.Users, deps.Watchlist, deps.Progress, deps.Activity = db.Movies(), db.Media(), db.Subtitles(), db.Users(), db.Watchlist(), db.Progress(), db.Activity()
 	}
 	if storage {
 		a.files = &memoryFiles{all: map[string][]byte{}}

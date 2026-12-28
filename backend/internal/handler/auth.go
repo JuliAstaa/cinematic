@@ -3,6 +3,7 @@ package handler
 import (
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 
 	"cinematheque/internal/middleware"
@@ -11,9 +12,18 @@ import (
 )
 
 // client identifies the caller for throttling. Behind our own proxy, the last
-// X-Forwarded-For entry is the one the proxy added itself.
+// X-Forwarded-For entry is the one the proxy added itself. Through Cloudflare Tunnel
+// that is the tunnel for everyone, so Cloudflare's own header comes first. Visitors
+// from the internet cannot forge it; someone on the home network could.
 func (h *Handler) client(r *http.Request) string {
 	if h.trustProxy {
+		if ip, err := netip.ParseAddr(r.Header.Get("CF-Connecting-IP")); err == nil {
+			ip = ip.Unmap().WithZone("")
+			if ip.Is6() { // one household holds a whole /64
+				return netip.PrefixFrom(ip, 64).Masked().String()
+			}
+			return ip.String()
+		}
 		if hops := strings.Split(r.Header.Get("X-Forwarded-For"), ","); hops[len(hops)-1] != "" {
 			return strings.TrimSpace(hops[len(hops)-1])
 		}

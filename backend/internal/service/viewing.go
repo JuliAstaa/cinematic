@@ -148,6 +148,13 @@ func (s *Service) Playback(ctx context.Context, user model.User, movieID string)
 	if err != nil {
 		return model.Playback{}, err
 	}
+	stored, err := s.MovieSubtitles(ctx, movieID)
+	if err != nil {
+		return model.Playback{}, err
+	}
+	for _, x := range stored {
+		stream.Subtitles = append(stream.Subtitles, model.Track{ID: x.ID, Label: x.Label, Language: x.Language})
+	}
 	out := model.Playback{Movie: m, Source: stream.Source, Duration: float64(m.Runtime * 60),
 		Subtitles: stream.Subtitles, AudioTracks: stream.AudioTracks, Qualities: stream.Qualities}
 	p, err := s.Progress.Get(ctx, user.ID, movieID)

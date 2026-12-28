@@ -47,8 +47,9 @@ type Dashboard struct {
 
 // Track is one selectable subtitle, audio or quality option.
 type Track struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
+	ID       string `json:"id"`
+	Label    string `json:"label"`
+	Language string `json:"language,omitempty"` // stored subtitles only
 }
 
 type StreamSource struct {
