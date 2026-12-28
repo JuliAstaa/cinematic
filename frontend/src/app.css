@@ -1,0 +1,137 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/playfair-display';
+@import '@fontsource-variable/playfair-display/wght-italic.css';
+@import '@fontsource-variable/libre-baskerville';
+@import '@fontsource-variable/libre-baskerville/wght-italic.css';
+@import '@fontsource-variable/dm-sans';
+
+/* Design tokens. Every colour, face and shadow in the app comes from here. */
+@theme {
+	--color-*: initial;
+	--color-paper: #e9d9ba;
+	--color-paper-deep: #dcc9a3;
+	--color-ivory: #f4ebd9;
+	--color-ink: #29251f;
+	--color-ink-soft: #544c3f; /* secondary text: 6:1 on paper */
+	--color-olive: #77734f;
+	--color-olive-deep: #4f4c31;
+	--color-burgundy: #864c45;
+	--color-burgundy-deep: #6b3933;
+	--color-mustard: #b28a43;
+	--color-night: #191612;
+
+	--font-display: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
+	--font-serif: 'Libre Baskerville Variable', 'Libre Baskerville', Georgia, serif;
+	--font-sans: 'DM Sans Variable', 'DM Sans', system-ui, sans-serif;
+
+	--shadow-print: 0 1px 2px rgb(41 37 31 / 0.25), 0 8px 20px -10px rgb(41 37 31 / 0.45);
+}
+
+@layer base {
+	html {
+		scrollbar-color: var(--color-olive) var(--color-paper);
+	}
+	body {
+		@apply bg-paper font-sans text-ink antialiased;
+		font-size: 1rem;
+		line-height: 1.55;
+		font-variant-numeric: lining-nums;
+		/* Paper grain, drawn once as a small tile. */
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .16 0 0 0 0 .14 0 0 0 0 .1 0 0 0 .9 -.42'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E");
+	}
+	h1,
+	h2,
+	h3 {
+		@apply font-display;
+		text-wrap: balance;
+	}
+	button,
+	select,
+	[role='button'] {
+		cursor: pointer;
+	}
+	button:disabled {
+		cursor: not-allowed;
+	}
+	:focus-visible {
+		outline: 2px solid var(--color-burgundy);
+		outline-offset: 3px;
+	}
+	::selection {
+		background: var(--color-mustard);
+		color: var(--color-ink);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		*,
+		::before,
+		::after {
+			animation-duration: 0.01ms !important;
+			transition-duration: 0.01ms !important;
+		}
+	}
+}
+
+@layer components {
+	.page {
+		@apply mx-auto w-full max-w-[82rem] px-4 sm:px-6 lg:px-10;
+	}
+	/* The thick-and-thin rule that opens every section, as in a printed magazine. */
+	.rule-double {
+		border-top: 3px solid var(--color-ink);
+		padding-top: 3px;
+	}
+	.rule-double::before {
+		content: '';
+		display: block;
+		border-top: 1px solid var(--color-ink);
+	}
+	.link {
+		@apply underline decoration-burgundy/50 decoration-1 underline-offset-4 transition-colors hover:text-burgundy hover:decoration-burgundy;
+	}
+	.field {
+		@apply block h-11 w-full border border-ink/50 bg-ivory px-3 text-base text-ink transition-colors placeholder:text-ink-soft/80 hover:border-ink;
+	}
+	textarea.field {
+		@apply h-auto py-2.5;
+	}
+	.field[aria-invalid='true'] {
+		@apply border-burgundy bg-burgundy/5;
+	}
+	.numerals {
+		font-variant-numeric: tabular-nums lining-nums;
+	}
+
+	/* Ruled table that becomes labelled rows on small screens. */
+	.ledger {
+		@apply w-full border-collapse text-left text-sm;
+	}
+	.ledger th {
+		@apply border-b border-ink py-2 pr-4 font-semibold whitespace-nowrap;
+	}
+	.ledger td {
+		@apply border-b border-ink/20 py-3 pr-4 align-middle;
+	}
+	.ledger :is(th, td):last-child {
+		@apply pr-0;
+	}
+	@media (max-width: 63.99rem) {
+		.ledger thead {
+			@apply sr-only;
+		}
+		.ledger,
+		.ledger tbody {
+			display: block;
+		}
+		.ledger tr {
+			@apply block border-b border-ink/30 py-4;
+		}
+		.ledger td {
+			@apply flex items-baseline gap-4 border-0 py-1 pr-0;
+			overflow-wrap: anywhere;
+		}
+		.ledger td[data-label]::before {
+			content: attr(data-label);
+			@apply w-24 shrink-0 text-ink-soft;
+		}
+	}
+}

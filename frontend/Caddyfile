@@ -1,0 +1,34 @@
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+		-Server
+	}
+
+	handle /healthz {
+		respond "ok"
+	}
+
+	# The API requires a signed-in session for everything here except signing in.
+	@api path /api/* /assets/*
+	handle @api {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		root * /srv
+		encode zstd gzip
+		@hashed path /_app/immutable/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@page not path /_app/immutable/*
+		header @page Cache-Control no-cache
+		try_files {path} /200.html
+		file_server
+	}
+}

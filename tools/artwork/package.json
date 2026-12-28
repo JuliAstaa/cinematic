@@ -1,0 +1,20 @@
+{
+	"name": "cinematheque-artwork",
+	"private": true,
+	"type": "module",
+	"description": "Renders the original poster and backdrop artwork used by the mock catalogue.",
+	"scripts": {
+		"generate": "node generate.mjs",
+		"reel": "node reel.mjs"
+	},
+	"dependencies": {
+		"@fontsource/abril-fatface": "^6.0.0",
+		"@fontsource/dm-serif-display": "^6.0.0",
+		"@fontsource/josefin-sans": "^6.0.1",
+		"@fontsource/limelight": "^6.0.0",
+		"@fontsource/oswald": "^6.0.1",
+		"@fontsource/playfair-display": "^6.0.1",
+		"@fontsource/rozha-one": "^6.0.0",
+		"puppeteer-core": "^26.3.0"
+	}
+}

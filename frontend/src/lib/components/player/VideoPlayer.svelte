@@ -1,0 +1,203 @@
+<script lang="ts">
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import Captions from '@lucide/svelte/icons/captions';
+	import CaptionsOff from '@lucide/svelte/icons/captions-off';
+	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import Maximize from '@lucide/svelte/icons/maximize';
+	import Minimize from '@lucide/svelte/icons/minimize';
+	import Pause from '@lucide/svelte/icons/pause';
+	import Play from '@lucide/svelte/icons/play';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import RotateCw from '@lucide/svelte/icons/rotate-cw';
+	import Settings from '@lucide/svelte/icons/settings';
+	import Volume2 from '@lucide/svelte/icons/volume-2';
+	import VolumeX from '@lucide/svelte/icons/volume-x';
+	import { onMount, untrack } from 'svelte';
+	import Button from '#lib/components/ui/Button.svelte';
+	import { sampleCue } from '#lib/mock/subtitles.ts';
+	import { PlayerController } from '#lib/player/controller.svelte.ts';
+	import type { Playback } from '#lib/types/index.ts';
+	import { timecode } from '#lib/utils/format.ts';
+	import ResumePrompt from './ResumePrompt.svelte';
+	import SettingsPanel from './SettingsPanel.svelte';
+
+	let { playback, onretry }: { playback: Playback; onretry: () => void } = $props();
+
+	// The page mounts a fresh player for each playback, so the first value is the only one.
+	const player = untrack(() => new PlayerController(playback));
+	let choosing = $state(untrack(() => playback.resumePosition > 0));
+	let settings = $state(false);
+	let fullscreen = $state(false);
+	let active = $state(true);
+	let frame: HTMLElement;
+	let video: HTMLVideoElement;
+	let idle: ReturnType<typeof setTimeout>;
+
+	const cue = $derived(player.subtitle === 'off' ? '' : sampleCue(player.subtitle, player.position));
+	const showControls = $derived(active || !player.playing || settings);
+	const back = $derived(`/movies/${playback.movie.id}`);
+	const control = 'grid size-11 shrink-0 place-items-center transition-colors hover:bg-ivory/15 focus-visible:outline-mustard';
+
+	function wake() {
+		active = true;
+		clearTimeout(idle);
+		idle = setTimeout(() => (active = false), 3000);
+	}
+	function begin(from: number) {
+		if (from !== player.position) player.seek(from);
+		choosing = false;
+		void player.play();
+		wake();
+	}
+	function toggleFullscreen() {
+		if (document.fullscreenElement) void document.exitFullscreen();
+		else if (frame.requestFullscreen) void frame.requestFullscreen().catch(() => {});
+		// iPhones only allow the video element itself to go full screen.
+		else (video as HTMLVideoElement & { webkitEnterFullscreen?: () => void }).webkitEnterFullscreen?.();
+	}
+	function toggleSubtitles() {
+		player.subtitle = player.subtitle === 'off' ? (playback.subtitles[0]?.id ?? 'off') : 'off';
+	}
+
+	function onkeydown(event: KeyboardEvent) {
+		if (choosing || player.error || event.metaKey || event.ctrlKey || event.altKey) return;
+		if (event.key === 'Escape' && settings) {
+			settings = false;
+			return;
+		}
+		wake();
+		const target = event.target as HTMLElement;
+		// Leave keys alone where a focused control already gives them a meaning.
+		if (target.matches('input') || (event.key === ' ' && target.closest('button, a'))) return;
+		const actions: Record<string, () => void> = {
+			' ': () => player.toggle(),
+			k: () => player.toggle(),
+			ArrowLeft: () => player.skip(-10),
+			ArrowRight: () => player.skip(10),
+			ArrowUp: () => player.setVolume(player.volume + 0.1),
+			ArrowDown: () => player.setVolume(player.volume - 0.1),
+			m: () => player.toggleMute(),
+			f: toggleFullscreen,
+			c: toggleSubtitles
+		};
+		const action = actions[event.key];
+		if (!action) return;
+		event.preventDefault();
+		action();
+	}
+
+	onMount(() => {
+		if (!choosing) begin(0);
+		return () => clearTimeout(idle);
+	});
+</script>
+
+<svelte:window {onkeydown} onpagehide={() => player.save()} />
+<svelte:document onfullscreenchange={() => (fullscreen = document.fullscreenElement === frame)} onvisibilitychange={() => document.hidden && player.save()} />
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div bind:this={frame} class="relative h-dvh overflow-hidden bg-night text-ivory {showControls ? '' : 'cursor-none'}" onpointermove={wake} onfocusin={wake}>
+	<!-- svelte-ignore a11y_media_has_caption, a11y_click_events_have_key_events -->
+	<video bind:this={video} {@attach player.attach} playsinline preload="auto" class="size-full object-contain" onclick={() => (settings ? (settings = false) : player.toggle())}></video>
+
+	{#if cue}
+		<p class="pointer-events-none absolute inset-x-6 text-center font-serif text-lg leading-snug transition-[bottom] sm:text-2xl {showControls ? 'bottom-36' : 'bottom-10'}" aria-hidden="true"><span class="box-decoration-clone bg-night/80 px-2 py-0.5">{cue}</span></p>
+	{/if}
+
+	<header class="absolute inset-x-0 top-0 z-30 flex items-center gap-3 bg-linear-to-b from-night/90 to-transparent p-3 pb-10 transition-opacity sm:p-5 sm:pb-12 {showControls ? '' : 'opacity-0'}">
+		<a href={back} class={control} aria-label="Back to {playback.movie.title}"><ArrowLeft size={22} /></a>
+		<div class="min-w-0">
+			<h1 class="truncate text-xl leading-tight font-bold sm:text-2xl">{playback.movie.title}</h1>
+			<p class="truncate text-sm text-ivory/80">{playback.movie.director}, {playback.movie.releaseYear}{playback.source.type === 'demo' ? ' · Demo reel' : ''}</p>
+		</div>
+	</header>
+
+	{#if player.error}
+		<div role="alert" class="absolute inset-0 z-20 grid place-items-center bg-night/85 p-6 text-center">
+			<div>
+				<h2 class="text-3xl font-bold">The film has stopped</h2>
+				<p class="mx-auto mt-2 max-w-md">{player.error}</p>
+				<div class="mt-6 flex justify-center gap-3"><Button onclick={onretry}>Try again</Button></div>
+			</div>
+		</div>
+	{:else if choosing}
+		<ResumePrompt {playback} onresume={() => begin(playback.resumePosition)} onrestart={() => begin(0)} />
+	{:else if player.waiting && player.playing}
+		<div class="pointer-events-none absolute inset-0 grid place-items-center" role="status" aria-label="Loading video"><LoaderCircle size={52} class="animate-spin" /></div>
+	{:else if !player.playing}
+		<div class="pointer-events-none absolute inset-0 grid place-items-center">
+			<button class="pointer-events-auto grid size-20 place-items-center bg-burgundy text-ivory transition-colors hover:bg-burgundy-deep" aria-label={player.ended ? 'Watch again' : 'Play'} onclick={() => player.toggle()}>
+				{#if player.ended}<RotateCcw size={32} />{:else}<Play size={34} fill="currentColor" />{/if}
+			</button>
+		</div>
+	{/if}
+
+	<div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-night via-night/85 to-transparent px-3 pt-10 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-opacity sm:px-5 {showControls ? '' : 'pointer-events-none opacity-0'}" inert={choosing || Boolean(player.error)}>
+		{#if settings}<SettingsPanel {player} />{/if}
+		<input
+			type="range" class="seek" min="0" max={player.duration} step="1" value={player.position}
+			style:--filled="{(player.position / player.duration) * 100}%"
+			aria-label="Seek" aria-valuetext="{timecode(player.position)} of {timecode(player.duration)}"
+			oninput={(e) => player.seek(e.currentTarget.valueAsNumber)}
+		/>
+		<div class="flex items-center gap-1">
+			<button class={control} aria-label={player.playing ? 'Pause' : 'Play'} onclick={() => player.toggle()}>
+				{#if player.playing}<Pause size={24} fill="currentColor" />{:else}<Play size={24} fill="currentColor" />{/if}
+			</button>
+			<button class={control} aria-label="Back 10 seconds" onclick={() => player.skip(-10)}><RotateCcw size={21} /></button>
+			<button class={control} aria-label="Forward 10 seconds" onclick={() => player.skip(10)}><RotateCw size={21} /></button>
+			<div class="hidden items-center sm:flex">
+				<button class={control} aria-label={player.muted ? 'Unmute' : 'Mute'} onclick={() => player.toggleMute()}>
+					{#if player.muted || player.volume === 0}<VolumeX size={22} />{:else}<Volume2 size={22} />{/if}
+				</button>
+				<input type="range" class="seek w-24!" min="0" max="1" step="0.05" value={player.muted ? 0 : player.volume} style:--filled="{(player.muted ? 0 : player.volume) * 100}%" aria-label="Volume" oninput={(e) => player.setVolume(e.currentTarget.valueAsNumber)} />
+			</div>
+			<p class="numerals ml-2 text-sm whitespace-nowrap sm:ml-4">{timecode(player.position)}<span class="text-ivory/75">{' / '}{timecode(player.duration)}</span></p>
+			<div class="ml-auto flex">
+				<button class="{control} hidden! sm:grid!" aria-label="Subtitles" aria-pressed={player.subtitle !== 'off'} onclick={toggleSubtitles}>
+					{#if player.subtitle === 'off'}<CaptionsOff size={22} />{:else}<Captions size={22} class="text-mustard" />{/if}
+				</button>
+				<button class={control} aria-label="Playback settings" aria-expanded={settings} aria-controls="player-settings" onclick={() => (settings = !settings)}><Settings size={22} /></button>
+				<button class={control} aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} onclick={toggleFullscreen}>{#if fullscreen}<Minimize size={22} />{:else}<Maximize size={22} />{/if}</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<style>
+	.seek {
+		appearance: none;
+		display: block;
+		width: 100%;
+		height: 1.75rem;
+		background: transparent;
+		cursor: pointer;
+		--track: linear-gradient(to right, var(--color-mustard) var(--filled), rgb(244 235 217 / 0.35) var(--filled));
+	}
+	.seek:focus-visible {
+		outline-color: var(--color-mustard);
+		outline-offset: 0;
+	}
+	.seek::-webkit-slider-runnable-track {
+		height: 4px;
+		background: var(--track);
+	}
+	.seek::-moz-range-track {
+		height: 4px;
+		background: var(--track);
+	}
+	.seek::-webkit-slider-thumb {
+		appearance: none;
+		width: 10px;
+		height: 18px;
+		margin-top: -7px;
+		background: var(--color-ivory);
+	}
+	.seek::-moz-range-thumb {
+		width: 10px;
+		height: 18px;
+		border: 0;
+		border-radius: 0;
+		background: var(--color-ivory);
+	}
+</style>
