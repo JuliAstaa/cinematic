@@ -5,24 +5,16 @@
 	import LoadError from '#lib/components/ui/LoadError.svelte';
 	import Skeleton from '#lib/components/ui/Skeleton.svelte';
 	import { createMovie, getCapabilities } from '#lib/services/admin.ts';
-	import { toApiError } from '#lib/services/api.ts';
 	import { resource } from '#lib/stores/resource.svelte.ts';
 	import { toasts } from '#lib/stores/toast.svelte.ts';
+	import { uploads } from '#lib/stores/uploads.svelte.ts';
 	import type { MovieInput } from '#lib/types/index.ts';
 
 	const server = resource(getCapabilities);
 
-	async function save(input: MovieInput, upload?: (movieId: string) => Promise<unknown>) {
+	async function save(input: MovieInput, file?: File) {
 		const movie = await createMovie(input);
-		try {
-			await upload?.(movie.id);
-		} catch (e) {
-			const error = toApiError(e);
-			if (error.code === 'aborted') return;
-			// The movie exists now, so carry on from its own page rather than adding it twice.
-			toasts.show(`Added ${movie.title}, but not its file. ${error.message} Choose the file again.`, { tone: 'error' });
-			return goto(`/admin/movies/${movie.id}/edit`);
-		}
+		if (file) uploads.add(movie, file);
 		toasts.show(server.data?.uploads ? `Added ${movie.title}` : `Added ${movie.title}. Its file is queued for processing.`, {
 			action: { label: 'Add subtitles', run: () => void goto(`/admin/movies/${movie.id}/edit#subtitles`) }
 		});

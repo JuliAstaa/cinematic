@@ -10,6 +10,7 @@
 	import { getMovie } from '#lib/services/movies.ts';
 	import { resource } from '#lib/stores/resource.svelte.ts';
 	import { toasts } from '#lib/stores/toast.svelte.ts';
+	import { uploads } from '#lib/stores/uploads.svelte.ts';
 	import { watchlist } from '#lib/stores/watchlist.svelte.ts';
 	import type { MovieInput } from '#lib/types/index.ts';
 
@@ -17,9 +18,9 @@
 	const movie = resource(() => getMovie(id));
 	const server = resource(getCapabilities);
 
-	async function save(input: MovieInput, upload?: (movieId: string) => Promise<unknown>) {
+	async function save(input: MovieInput, file?: File) {
 		const saved = await updateMovie(id, input);
-		await upload?.(id);
+		if (file) uploads.add(saved, file);
 		void watchlist.load();
 		toasts.show(`Saved ${saved.title}`);
 		await goto('/admin/movies');

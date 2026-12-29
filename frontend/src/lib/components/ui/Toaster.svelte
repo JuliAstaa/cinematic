@@ -4,7 +4,7 @@
 	import { toasts } from '#lib/stores/toast.svelte.ts';
 </script>
 
-<div role="status" aria-live="polite" class="pointer-events-none fixed inset-x-4 bottom-20 z-50 flex flex-col items-center gap-2 lg:bottom-6">
+<div role="status" aria-live="polite" class="flex flex-col items-center gap-2">
 	{#each toasts.items as toast (toast.id)}
 		<div transition:fly={{ y: 12, duration: 180 }} class="pointer-events-auto flex max-w-full items-center gap-4 border py-1 pr-1 pl-4 text-sm text-ivory shadow-print {toast.tone === 'error' ? 'border-burgundy-deep bg-burgundy-deep' : 'border-ink bg-ink'}">
 			<span class="min-w-0 py-2">{toast.message}</span>

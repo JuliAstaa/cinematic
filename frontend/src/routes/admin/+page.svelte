@@ -10,10 +10,11 @@
 	import Skeleton from '#lib/components/ui/Skeleton.svelte';
 	import { getDashboard } from '#lib/services/admin.ts';
 	import { resource } from '#lib/stores/resource.svelte.ts';
+	import { uploads } from '#lib/stores/uploads.svelte.ts';
 	import type { MediaStatus } from '#lib/types/index.ts';
 	import { ago, fileSize } from '#lib/utils/format.ts';
 
-	const board = resource(getDashboard);
+	const board = resource(() => (void uploads.finished, getDashboard()));
 	const statuses: MediaStatus[] = ['ready', 'processing', 'queued', 'failed'];
 </script>
 

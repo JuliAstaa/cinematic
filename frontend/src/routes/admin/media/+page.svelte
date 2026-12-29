@@ -6,13 +6,14 @@
 	import Skeleton from '#lib/components/ui/Skeleton.svelte';
 	import { listMedia } from '#lib/services/admin.ts';
 	import { resource } from '#lib/stores/resource.svelte.ts';
+	import { uploads } from '#lib/stores/uploads.svelte.ts';
 	import type { MediaStatus } from '#lib/types/index.ts';
 	import { fileSize, plural } from '#lib/utils/format.ts';
 
 	const unknown = 'Not read'; // details come from processing, which uploaded files do not go through
 	let q = $state('');
 	let status = $state<MediaStatus | ''>('');
-	const media = resource(listMedia);
+	const media = resource(() => (void uploads.finished, listMedia()));
 	const shown = $derived(
 		(media.data ?? []).filter((f) => (!status || f.status === status) && `${f.filename}\n${f.movieTitle}`.toLowerCase().includes(q.trim().toLowerCase()))
 	);

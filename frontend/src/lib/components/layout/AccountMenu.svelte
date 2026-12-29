@@ -3,10 +3,13 @@
 	import { toApiError } from '#lib/services/api.ts';
 	import { session } from '#lib/stores/session.svelte.ts';
 	import { toasts } from '#lib/stores/toast.svelte.ts';
+	import { uploads } from '#lib/stores/uploads.svelte.ts';
 
 	async function leave() {
+		if (uploads.busy && !confirm('A film is still uploading. Sign out and cancel the upload?')) return;
 		try {
 			await session.signOut();
+			uploads.clear();
 		} catch (e) {
 			toasts.show(toApiError(e).message, { tone: 'error' });
 		}

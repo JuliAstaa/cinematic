@@ -20,7 +20,7 @@ router → middleware → handler → service → repository (interfaces)
 - Schema changes go in a new numbered file in `repository/postgres/migrations`. Never edit one that has been released.
 - `wikipedia/` implements `repository.Metadata`: summaries and posters from Wikipedia, people and dates from Wikidata. Browsers load posters straight from `upload.wikimedia.org`.
 - `opensubtitles/` implements `repository.SubtitleSource` through Stremio's public add-ons, which need no account but are not guaranteed to stay. `subtitle/` reads SRT and VTT. Dialogue is kept in PostgreSQL as JSON, so it goes when the film does.
-- An upload is streamed to MinIO under a new random key. Only then does the film switch to it and the old file get deleted, so a failed upload changes nothing. If a file cannot be deleted, the activity log says so.
+- An upload is streamed to MinIO under a new random key. Only then does the film switch to it and the old file get deleted, so a failed upload changes nothing. In the browser, `stores/uploads.svelte.ts` holds a queue for the whole app, so uploads carry on across pages until the tab is closed or reloaded. If a file cannot be deleted, the activity log says so.
 
 ## Frontend
 

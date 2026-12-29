@@ -16,6 +16,7 @@
 	import { listGenres } from '#lib/services/movies.ts';
 	import { resource } from '#lib/stores/resource.svelte.ts';
 	import { toasts } from '#lib/stores/toast.svelte.ts';
+	import { uploads } from '#lib/stores/uploads.svelte.ts';
 	import { watchlist } from '#lib/stores/watchlist.svelte.ts';
 	import type { MovieDetail, MovieSort } from '#lib/types/index.ts';
 	import { date, fileSize, plural } from '#lib/utils/format.ts';
@@ -32,7 +33,7 @@
 		const timer = setTimeout(() => (q = next), 250);
 		return () => clearTimeout(timer);
 	});
-	const movies = resource(() => listAdminMovies({ q, genre, sort }));
+	const movies = resource(() => (void uploads.finished, listAdminMovies({ q, genre, sort })));
 	const genres = resource(listGenres);
 	const icon = 'grid size-10 place-items-center border border-transparent transition-colors hover:border-ink';
 
@@ -41,6 +42,7 @@
 		deleting = true;
 		try {
 			await deleteMovie(doomed.id);
+			uploads.removeMovie(doomed.id);
 			toasts.show(`Deleted ${doomed.title}`);
 			void watchlist.load();
 			genres.reload();

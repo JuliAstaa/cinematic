@@ -34,7 +34,13 @@ export function formatOf(name: string): MediaFormat | undefined {
 
 /** Sends a film's file, replacing any earlier one. Progress runs from 0 to 1. */
 export function uploadFile(movieId: string, file: File, onprogress: (part: number) => void, signal: AbortSignal): Promise<MovieDetail> {
-	const problem = (e: unknown) => (e instanceof ApiError && e.code === 'offline' ? new ApiError(0, 'offline', 'The connection was lost during the upload.') : e);
+	const problem = (e: unknown) => {
+		if (!(e instanceof ApiError)) return e;
+		if (e.code === 'offline') return new ApiError(0, 'offline', 'The connection was lost during the upload.');
+		// Our own server sets no such limit; a tunnel in front of it does.
+		if (e.status === 413) return new ApiError(413, 'too_large', 'This address does not accept files this large. Upload from the home network address.');
+		return e;
+	};
 	return send<MovieDetail>('PUT', `/admin/movies/${encodeURIComponent(movieId)}/file`, { filename: file.name }, file, onprogress, signal).catch((e) => {
 		throw problem(e);
 	});

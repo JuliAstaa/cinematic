@@ -1,15 +1,14 @@
 <script lang="ts">
 	import Upload from '@lucide/svelte/icons/upload';
-	import { onDestroy, tick, untrack } from 'svelte';
-	import { beforeNavigate } from '$app/navigation';
+	import { tick, untrack } from 'svelte';
 	import Backdrop from '#lib/components/movie/Backdrop.svelte';
 	import Poster from '#lib/components/movie/Poster.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import { toApiError } from '#lib/services/api.ts';
 	import type { MediaFormat, MetadataResult, MovieDetail, MovieInput } from '#lib/types/index.ts';
 	import FormField from '#lib/components/ui/FormField.svelte';
-	import ProgressRule from '#lib/components/ui/ProgressRule.svelte';
-	import { fileProblem, formatOf, minutesOf, uploadFile } from '#lib/services/upload.ts';
+	import { fileProblem, formatOf, minutesOf } from '#lib/services/upload.ts';
+	import { uploads as queue } from '#lib/stores/uploads.svelte.ts';
 	import { titleFromFilename } from '#lib/utils/filename.ts';
 	import { fileSize } from '#lib/utils/format.ts';
 	import MetadataLookup from './MetadataLookup.svelte';
@@ -21,7 +20,7 @@
 		/** Whether the server can look films up. */
 		lookup?: boolean;
 		submitText: string;
-		onsave: (input: MovieInput, upload?: (movieId: string) => Promise<unknown>) => Promise<void>;
+		onsave: (input: MovieInput, file?: File) => Promise<void>;
 	} = $props();
 
 	const GENRES = ['Action', 'Adventure', 'Comedy', 'Crime', 'Documentary', 'Drama', 'Family', 'Fantasy', 'Horror', 'Musical', 'Mystery', 'Romance', 'Science Fiction', 'Thriller', 'Western'];
@@ -51,17 +50,10 @@
 	let saving = $state(false);
 	let file = $state.raw<File>();
 	let length = $state.raw<number | null>(null); // minutes, read from the chosen file
-	let sent = $state<number>(); // 0 to 1 while a file is uploading
 	let finder = $state<MetadataLookup>();
 	// A new film starts from its file, whose name usually says which film it is.
 	const fileFirst = $derived(uploads && realLookup && !movie);
-	const leaving = new AbortController();
-	onDestroy(() => leaving.abort());
-	beforeNavigate((to) => {
-		if (sent === undefined) return;
-		// Closing the tab shows the browser's own question instead.
-		if (to.type === 'leave' || !confirm('The film is still uploading. Leave and cancel the upload?')) to.cancel();
-	});
+	const queued = $derived(movie && queue.forMovie(movie.id));
 	let element: HTMLFormElement;
 	const genres = $derived([...new Set([...GENRES, ...form.genres])]);
 
@@ -94,16 +86,6 @@
 		form.format = formatOf(chosen.name) ?? form.format;
 	}
 
-	async function upload(movieId: string) {
-		if (!file) return;
-		sent = 0;
-		try {
-			await uploadFile(movieId, file, (part) => (sent = part), leaving.signal);
-		} finally {
-			sent = undefined;
-		}
-	}
-
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		saving = true;
@@ -116,7 +98,7 @@
 				releaseYear: Math.trunc(form.releaseYear ?? 0), runtime: Math.trunc(form.runtime ?? 0), rating: form.rating ?? 0,
 				genres: form.genres, cast: form.cast.split(','), posterUrl: form.posterUrl, backdropUrl: form.backdropUrl, featured: form.featured,
 				media: { filename: form.filename, format: form.format, fileSize: Math.round((form.gigabytes ?? 0) * 1e9) }
-			}, file && upload);
+			}, file);
 		} catch (e) {
 			const error = toApiError(e);
 			errors = error.fields;
@@ -135,7 +117,9 @@
 				<span class="flex items-center gap-2 font-medium"><Upload size={18} aria-hidden="true" /> Choose an MKV or MP4 file</span>
 				<span class="text-sm text-ink-soft [overflow-wrap:anywhere]">
 					{#if !uploads}Simulated upload: only the name and size are read. You can also type them below.
-					{:else if file}{file.name}, {fileSize(file.size)}. Uploads when you save.
+					{:else if file}{file.name}, {fileSize(file.size)}. Uploads in the background after you save.
+					{:else if queued?.state === 'done'}Now: {queued.file.name}, {fileSize(queued.file.size)}. A new file replaces it.
+					{:else if queued && queued.state !== 'failed'}Uploading {queued.file.name}. Choosing another file cancels it when you save.
 					{:else if movie?.media?.storagePath}Now: {movie.media.filename}, {fileSize(movie.media.fileSize)}. A new file replaces it.
 					{:else}Optional; you can add the file later. MP4 with H.264 and AAC plays in every browser.{/if}
 				</span>
@@ -191,12 +175,6 @@
 
 		<div class="border-t border-ink pt-5">
 			{#if problem}<p role="alert" tabindex="-1" class="mb-4 font-medium text-burgundy-deep">{problem}</p>{/if}
-			{#if sent !== undefined}
-				<div class="mb-5">
-					<ProgressRule value={sent} max={1} label="Upload progress" />
-					<p class="numerals mt-2 text-sm">{sent < 1 ? `Uploading, ${Math.floor(sent * 100)}%. Keep this page open.` : 'Finishing: the server is storing the file.'}</p>
-				</div>
-			{/if}
 			<div class="flex flex-wrap gap-3">
 				<Button type="submit" disabled={saving}>{saving ? 'Saving…' : submitText}</Button>
 				<Button variant="outline" href="/admin/movies">Cancel</Button>
