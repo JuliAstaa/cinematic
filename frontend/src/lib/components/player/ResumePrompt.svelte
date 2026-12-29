@@ -9,7 +9,7 @@
 	let { playback, onresume, onrestart }: { playback: Playback; onresume: () => void; onrestart: () => void } = $props();
 </script>
 
-<div class="absolute inset-0 z-20 grid place-items-center overflow-y-auto bg-night/75 p-4">
+<div class="absolute inset-0 phone:fixed z-20 grid place-items-center overflow-y-auto bg-night/75 p-4">
 	<section aria-labelledby="resume-title" class="w-full max-w-md border border-ink bg-ivory p-6 text-ink shadow-print sm:p-8">
 		<h2 id="resume-title" class="text-3xl leading-tight font-black">Pick up where you left off?</h2>
 		<p class="numerals mt-3">You stopped {playback.movie.title} at {timecode(playback.resumePosition)} of {timecode(playback.duration)}.</p>

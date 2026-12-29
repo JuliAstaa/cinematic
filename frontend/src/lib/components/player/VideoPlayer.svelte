@@ -22,6 +22,7 @@
 	import ResumePrompt from './ResumePrompt.svelte';
 	import SeekPreview from './SeekPreview.svelte';
 	import SettingsPanel from './SettingsPanel.svelte';
+	import TouchControls from './TouchControls.svelte';
 
 	let { playback, mini = false, onretry, onshrink, onexpand, onclose }: {
 		playback: Playback;
@@ -43,6 +44,7 @@
 	let frame: HTMLElement;
 	let video: HTMLVideoElement;
 	let idle: ReturnType<typeof setTimeout>;
+	let touch = false; // whether the last press was a finger
 
 	const cue = $derived(player.subtitles.at(player.position));
 	const showControls = $derived(active || !player.playing || settings);
@@ -64,9 +66,16 @@
 	}
 	function toggleFullscreen() {
 		if (document.fullscreenElement) void document.exitFullscreen();
-		else if (frame.requestFullscreen) void frame.requestFullscreen().catch(() => {});
+		else if (frame.requestFullscreen) void frame.requestFullscreen().then(turn, () => {});
 		// iPhones only allow the video element itself to go full screen.
 		else (video as HTMLVideoElement & { webkitEnterFullscreen?: () => void }).webkitEnterFullscreen?.();
+	}
+
+	/** Turns a phone's screen sideways for a wide film. Leaving full screen turns it back. */
+	function turn() {
+		if (!matchMedia('(pointer: coarse)').matches || video.videoHeight > video.videoWidth) return;
+		const orientation = screen.orientation as ScreenOrientation & { lock?: (to: string) => Promise<void> };
+		orientation.lock?.('landscape').catch(() => {}); // not every phone allows it
 	}
 
 	// A control clicked with the mouse would keep the keyboard, so Space would press it
@@ -85,10 +94,21 @@
 	}
 
 	function tapVideo() {
-		// On a touch screen the first tap only brings up the mini player's buttons.
 		if (mini) wake();
 		else if (settings) settings = false;
-		else player.toggle();
+		// A tap shows or hides the controls; pausing has its own button in the middle.
+		else if (touch) {
+			if (active) active = false;
+			else wake();
+		} else player.toggle();
+	}
+	function press(event: PointerEvent) {
+		touch = event.pointerType === 'touch';
+		if (touch && event.target !== video) wake(); // using a control keeps them all on screen
+	}
+	function hover(event: PointerEvent) {
+		// A finger trembles; only a mouse, or a finger dragging a control, counts as movement.
+		if (event.pointerType !== 'touch' || event.target !== video) wake();
 	}
 
 	function onkeydown(event: KeyboardEvent) {
@@ -141,28 +161,28 @@
 <svelte:document onfullscreenchange={(e) => { fullscreen = document.fullscreenElement === frame; if (!fullscreen) leftFullscreen = e.timeStamp; }} onvisibilitychange={() => document.hidden && player.save()} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-<div bind:this={frame} class="relative h-full overflow-hidden bg-night text-ivory {showControls || mini ? '' : 'cursor-none'}" onpointermove={wake} onpointerleave={() => mini && (active = false)} onfocusin={wake} onclick={releaseKeys}>
+<div bind:this={frame} class="relative h-full overflow-hidden bg-night text-ivory {showControls || mini ? '' : 'cursor-none'}" onpointerdown={press} onpointermove={hover} onpointerleave={() => mini && (active = false)} onfocusin={wake} onclick={releaseKeys}>
 	<!-- svelte-ignore a11y_media_has_caption, a11y_click_events_have_key_events -->
 	<video bind:this={video} {@attach player.attach} playsinline preload="auto" class="size-full object-contain" onclick={tapVideo}></video>
 
 	{#if cue}
-		<p class="pointer-events-none absolute inset-x-6 text-center font-serif leading-snug whitespace-pre-line transition-[bottom] {mini ? 'bottom-3 text-xs' : showControls ? 'bottom-36 text-lg sm:text-2xl' : 'bottom-10 text-lg sm:text-2xl'}" aria-hidden="true"><span class="box-decoration-clone bg-night/80 px-2 py-0.5">{cue}</span></p>
+		<p class="pointer-events-none absolute inset-x-6 text-center font-serif leading-snug whitespace-pre-line transition-[bottom] {mini ? 'bottom-3 text-xs' : `text-lg sm:text-2xl phone:text-sm ${showControls ? 'bottom-36 phone:bottom-20' : 'bottom-10 phone:bottom-3'}`}" aria-hidden="true"><span class="box-decoration-clone bg-night/80 px-2 py-0.5">{cue}</span></p>
 	{/if}
 
 	{#if mini}
 		<MiniControls {player} shown={active || !player.playing} {onexpand} {onclose} />
 		{#if player.error}<div role="alert" class="absolute inset-0 z-20 grid place-items-center bg-night/85 text-sm">The film has stopped.</div>{/if}
 	{:else}
-		<header class="absolute inset-x-0 top-0 z-30 flex items-center gap-3 bg-linear-to-b from-night/90 to-transparent p-3 pb-10 transition-opacity sm:p-5 sm:pb-12 {showControls ? '' : 'opacity-0'}">
-			<a href={back} class={control} aria-label="Back to {playback.movie.title}"><ArrowLeft size={22} /></a>
-			<div class="min-w-0">
+		<header class="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center gap-3 bg-linear-to-b from-night/90 to-transparent p-3 pb-10 transition-opacity sm:p-5 sm:pb-12 {showControls ? '' : 'opacity-0'}">
+			<a href={back} class="{control} {showControls ? 'pointer-events-auto' : ''}" aria-label="Back to {playback.movie.title}"><ArrowLeft size={22} /></a>
+			<div class="min-w-0 phone:hidden">
 				<h1 class="truncate text-xl leading-tight font-bold sm:text-2xl">{playback.movie.title}</h1>
 				<p class="truncate text-sm text-ivory/80">{playback.movie.director}, {playback.movie.releaseYear}{playback.source.type === 'demo' ? ' · Demo reel' : ''}</p>
 			</div>
 		</header>
 
 		{#if player.error}
-			<div role="alert" class="absolute inset-0 z-20 grid place-items-center bg-night/85 p-6 text-center">
+			<div role="alert" class="absolute inset-0 z-20 grid place-items-center bg-night/85 p-6 phone:fixed text-center">
 				<div>
 					<h2 class="text-3xl font-bold">The film has stopped</h2>
 					<p class="mx-auto mt-2 max-w-md">{player.error}</p>
@@ -175,32 +195,37 @@
 			</div>
 		{:else if choosing}
 			<ResumePrompt {playback} onresume={() => begin(playback.resumePosition)} onrestart={() => begin(0)} />
+		{:else}
+			<TouchControls {player} shown={showControls} />
+		{/if}
+		{#if player.error || choosing}
+			<!-- Nothing else belongs over the picture. -->
 		{:else if player.waiting && player.playing}
-			<div class="pointer-events-none absolute inset-0 grid place-items-center" role="status" aria-label="Loading video"><LoaderCircle size={52} class="animate-spin" /></div>
+			<div class="pointer-events-none absolute inset-0 grid place-items-center {showControls ? 'pointer-coarse:hidden' : ''}" role="status" aria-label="Loading video"><LoaderCircle size={52} class="animate-spin" /></div>
 		{:else if !player.playing}
-			<div class="pointer-events-none absolute inset-0 grid place-items-center">
+			<div class="pointer-events-none absolute inset-0 grid place-items-center pointer-coarse:hidden">
 				<button class="pointer-events-auto grid size-20 place-items-center bg-burgundy text-ivory transition-colors hover:bg-burgundy-deep" aria-label={player.ended ? 'Watch again' : 'Play'} onclick={() => player.toggle()}>
 					{#if player.ended}<RotateCcw size={32} />{:else}<Play size={34} fill="currentColor" />{/if}
 				</button>
 			</div>
 		{/if}
 
-		<div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-night via-night/85 to-transparent px-3 pt-10 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-opacity sm:px-5 {showControls ? '' : 'pointer-events-none opacity-0'}" inert={choosing || Boolean(player.error)}>
+		<div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-night via-night/85 to-transparent px-3 pt-10 pb-[max(0.75rem,env(safe-area-inset-bottom))] phone:pt-4 phone:pb-0 transition-opacity sm:px-5 {showControls ? '' : 'pointer-events-none opacity-0'}" inert={choosing || Boolean(player.error)}>
 			{#if settings}<SettingsPanel {player} />{/if}
 			<SeekPreview {player} disabled={settings}>
 				<input
 					type="range" class="seek" min="0" max={player.duration} step="1" value={player.position}
 					style:--filled="{(player.position / player.duration) * 100}%"
 					aria-label="Seek" aria-valuetext="{timecode(player.position)} of {timecode(player.duration)}"
-					oninput={(e) => player.seek(e.currentTarget.valueAsNumber)}
+					oninput={(e) => { player.seek(e.currentTarget.valueAsNumber); wake(); }}
 				/>
 			</SeekPreview>
 			<div class="flex items-center gap-1">
-				<button class={control} aria-label={player.playing ? 'Pause' : 'Play'} onclick={() => player.toggle()}>
+				<button class="{control} pointer-coarse:hidden" aria-label={player.playing ? 'Pause' : 'Play'} onclick={() => player.toggle()}>
 					{#if player.playing}<Pause size={24} fill="currentColor" />{:else}<Play size={24} fill="currentColor" />{/if}
 				</button>
-				<button class={control} aria-label="Back 10 seconds" onclick={() => player.skip(-10)}><RotateCcw size={21} /></button>
-				<button class={control} aria-label="Forward 10 seconds" onclick={() => player.skip(10)}><RotateCw size={21} /></button>
+				<button class="{control} pointer-coarse:hidden" aria-label="Back 10 seconds" onclick={() => player.skip(-10)}><RotateCcw size={21} /></button>
+				<button class="{control} pointer-coarse:hidden" aria-label="Forward 10 seconds" onclick={() => player.skip(10)}><RotateCw size={21} /></button>
 				<div class="hidden items-center sm:flex">
 					<button class={control} aria-label={player.muted ? 'Unmute' : 'Mute'} onclick={() => player.toggleMute()}>
 						{#if player.muted || player.volume === 0}<VolumeX size={22} />{:else}<Volume2 size={22} />{/if}

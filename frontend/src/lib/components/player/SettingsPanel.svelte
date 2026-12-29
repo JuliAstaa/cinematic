@@ -11,7 +11,7 @@
 	const speeds = SPEEDS.map((s) => ({ id: String(s), label: s === 1 ? 'Normal' : `${s}×` }));
 </script>
 
-<div id="player-settings" class="absolute right-3 bottom-full mb-2 max-h-[min(36rem,calc(100dvh-11rem))] w-[min(36rem,calc(100vw-1.5rem))] overflow-y-auto border border-ivory/40 bg-night p-5 text-ivory shadow-print">
+<div id="player-settings" class="absolute right-3 bottom-full mb-2 max-h-[min(36rem,calc(100dvh-11rem))] w-[min(36rem,calc(100vw-1.5rem))] overflow-y-auto border border-ivory/40 bg-night p-5 text-ivory shadow-print phone:fixed phone:inset-x-0 phone:top-[56.25vw] phone:bottom-0 phone:mb-0 phone:max-h-none phone:w-full phone:border-x-0 phone:border-b-0">
 	<div class="grid gap-x-8 gap-y-6 sm:grid-cols-2">
 		<div>
 			<OptionGroup title="Subtitles" options={[{ id: 'off', label: 'Off' }, ...playback.subtitles]} value={subtitles.selected} onselect={(id) => void subtitles.select(id)} />

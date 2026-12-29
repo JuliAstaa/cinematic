@@ -6,6 +6,9 @@
 @import '@fontsource-variable/dm-sans';
 
 /* Design tokens. Every colour, face and shadow in the app comes from here. */
+/* A phone held upright. The film then sits at the top of its page instead of filling it. */
+@custom-variant phone (@media (orientation: portrait) and (max-width: 47.99rem));
+
 @theme {
 	--color-*: initial;
 	--color-paper: #e9d9ba;
