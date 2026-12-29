@@ -30,7 +30,7 @@ With mock data, accounts are kept in `backend/data/users.json`. Everything else 
 - In **Admin → Add movie**, look up "Kurosawa", choose a result, give it a file name and size, and save. In **Media**, its file moves from queued to processing to ready in about 20 seconds.
 - *Modern Times* (processing) and *Nosferatu* (failed) show what a film looks like when it cannot be played.
 
-Player keys: `Space`/`K` play, `←`/`→` 10 seconds, `↑`/`↓` volume, `M` mute, `C` subtitles, `F` full screen.
+Player keys: `Space`/`K` play, `←`/`→` 10 seconds, `↑`/`↓` volume, `M` mute, `C` subtitles, `F` full screen, `Esc` mini player.
 
 ## Check it
 

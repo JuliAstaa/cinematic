@@ -3,6 +3,7 @@
 	import Captions from '@lucide/svelte/icons/captions';
 	import CaptionsOff from '@lucide/svelte/icons/captions-off';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import Minimize2 from '@lucide/svelte/icons/minimize-2';
 	import Maximize from '@lucide/svelte/icons/maximize';
 	import Minimize from '@lucide/svelte/icons/minimize';
 	import Pause from '@lucide/svelte/icons/pause';
@@ -17,17 +18,27 @@
 	import { PlayerController } from '#lib/player/controller.svelte.ts';
 	import type { Playback } from '#lib/types/index.ts';
 	import { timecode } from '#lib/utils/format.ts';
+	import MiniControls from './MiniControls.svelte';
 	import ResumePrompt from './ResumePrompt.svelte';
 	import SeekPreview from './SeekPreview.svelte';
 	import SettingsPanel from './SettingsPanel.svelte';
 
-	let { playback, onretry }: { playback: Playback; onretry: () => void } = $props();
+	let { playback, mini = false, onretry, onshrink, onexpand, onclose }: {
+		playback: Playback;
+		/** Small, in the corner of another page. */
+		mini?: boolean;
+		onretry: () => void;
+		onshrink: () => void;
+		onexpand: () => void;
+		onclose: () => void;
+	} = $props();
 
 	// The page mounts a fresh player for each playback, so the first value is the only one.
 	const player = untrack(() => new PlayerController(playback));
 	let choosing = $state(untrack(() => playback.resumePosition > 0));
 	let settings = $state(false);
 	let fullscreen = $state(false);
+	let leftFullscreen = 0; // when, in ms
 	let active = $state(true);
 	let frame: HTMLElement;
 	let video: HTMLVideoElement;
@@ -68,7 +79,20 @@
 		});
 	}
 
+	function shrink() {
+		settings = false;
+		onshrink();
+	}
+
+	function tapVideo() {
+		// On a touch screen the first tap only brings up the mini player's buttons.
+		if (mini) wake();
+		else if (settings) settings = false;
+		else player.toggle();
+	}
+
 	function onkeydown(event: KeyboardEvent) {
+		if (mini) return; // the keyboard belongs to the page
 		if (event.key === ' ' && choosing && event.target === document.body) {
 			event.preventDefault();
 			if (!event.repeat) begin(playback.resumePosition);
@@ -81,6 +105,11 @@
 		}
 		wake();
 		const target = event.target as HTMLElement;
+		if (event.key === 'Escape') {
+			// The press that leaves full screen should do only that.
+			if (!event.repeat && !document.fullscreenElement && event.timeStamp - leftFullscreen > 400) shrink();
+			return;
+		}
 		// Leave keys alone where a focused control already gives them a meaning.
 		if (target.matches('input, select') || (event.key === ' ' && target.closest('button, a'))) return;
 		const actions: Record<string, () => void> = {
@@ -109,81 +138,87 @@
 </script>
 
 <svelte:window {onkeydown} onpagehide={() => { player.save(); if (player.quality.version) player.leave(); }} />
-<svelte:document onfullscreenchange={() => (fullscreen = document.fullscreenElement === frame)} onvisibilitychange={() => document.hidden && player.save()} />
+<svelte:document onfullscreenchange={(e) => { fullscreen = document.fullscreenElement === frame; if (!fullscreen) leftFullscreen = e.timeStamp; }} onvisibilitychange={() => document.hidden && player.save()} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-<div bind:this={frame} class="relative h-dvh overflow-hidden bg-night text-ivory {showControls ? '' : 'cursor-none'}" onpointermove={wake} onfocusin={wake} onclick={releaseKeys}>
+<div bind:this={frame} class="relative h-full overflow-hidden bg-night text-ivory {showControls || mini ? '' : 'cursor-none'}" onpointermove={wake} onpointerleave={() => mini && (active = false)} onfocusin={wake} onclick={releaseKeys}>
 	<!-- svelte-ignore a11y_media_has_caption, a11y_click_events_have_key_events -->
-	<video bind:this={video} {@attach player.attach} playsinline preload="auto" class="size-full object-contain" onclick={() => (settings ? (settings = false) : player.toggle())}></video>
+	<video bind:this={video} {@attach player.attach} playsinline preload="auto" class="size-full object-contain" onclick={tapVideo}></video>
 
 	{#if cue}
-		<p class="pointer-events-none absolute inset-x-6 text-center font-serif text-lg leading-snug whitespace-pre-line transition-[bottom] sm:text-2xl {showControls ? 'bottom-36' : 'bottom-10'}" aria-hidden="true"><span class="box-decoration-clone bg-night/80 px-2 py-0.5">{cue}</span></p>
+		<p class="pointer-events-none absolute inset-x-6 text-center font-serif leading-snug whitespace-pre-line transition-[bottom] {mini ? 'bottom-3 text-xs' : showControls ? 'bottom-36 text-lg sm:text-2xl' : 'bottom-10 text-lg sm:text-2xl'}" aria-hidden="true"><span class="box-decoration-clone bg-night/80 px-2 py-0.5">{cue}</span></p>
 	{/if}
 
-	<header class="absolute inset-x-0 top-0 z-30 flex items-center gap-3 bg-linear-to-b from-night/90 to-transparent p-3 pb-10 transition-opacity sm:p-5 sm:pb-12 {showControls ? '' : 'opacity-0'}">
-		<a href={back} class={control} aria-label="Back to {playback.movie.title}"><ArrowLeft size={22} /></a>
-		<div class="min-w-0">
-			<h1 class="truncate text-xl leading-tight font-bold sm:text-2xl">{playback.movie.title}</h1>
-			<p class="truncate text-sm text-ivory/80">{playback.movie.director}, {playback.movie.releaseYear}{playback.source.type === 'demo' ? ' · Demo reel' : ''}</p>
-		</div>
-	</header>
+	{#if mini}
+		<MiniControls {player} shown={active || !player.playing} {onexpand} {onclose} />
+		{#if player.error}<div role="alert" class="absolute inset-0 z-20 grid place-items-center bg-night/85 text-sm">The film has stopped.</div>{/if}
+	{:else}
+		<header class="absolute inset-x-0 top-0 z-30 flex items-center gap-3 bg-linear-to-b from-night/90 to-transparent p-3 pb-10 transition-opacity sm:p-5 sm:pb-12 {showControls ? '' : 'opacity-0'}">
+			<a href={back} class={control} aria-label="Back to {playback.movie.title}"><ArrowLeft size={22} /></a>
+			<div class="min-w-0">
+				<h1 class="truncate text-xl leading-tight font-bold sm:text-2xl">{playback.movie.title}</h1>
+				<p class="truncate text-sm text-ivory/80">{playback.movie.director}, {playback.movie.releaseYear}{playback.source.type === 'demo' ? ' · Demo reel' : ''}</p>
+			</div>
+		</header>
 
-	{#if player.error}
-		<div role="alert" class="absolute inset-0 z-20 grid place-items-center bg-night/85 p-6 text-center">
-			<div>
-				<h2 class="text-3xl font-bold">The film has stopped</h2>
-				<p class="mx-auto mt-2 max-w-md">{player.error}</p>
-				<div class="mt-6 flex flex-wrap justify-center gap-3">
-					{#if easier}<Button onclick={() => player.setQuality(easier.id)}>Play a converted version</Button>{/if}
-					<Button variant={easier ? 'light' : 'primary'} onclick={onretry}>Try again</Button>
-					{#if player.quality.version}<Button variant="light" onclick={() => player.setQuality('original')}>Play the original</Button>{/if}
+		{#if player.error}
+			<div role="alert" class="absolute inset-0 z-20 grid place-items-center bg-night/85 p-6 text-center">
+				<div>
+					<h2 class="text-3xl font-bold">The film has stopped</h2>
+					<p class="mx-auto mt-2 max-w-md">{player.error}</p>
+					<div class="mt-6 flex flex-wrap justify-center gap-3">
+						{#if easier}<Button onclick={() => player.setQuality(easier.id)}>Play a converted version</Button>{/if}
+						<Button variant={easier ? 'light' : 'primary'} onclick={onretry}>Try again</Button>
+						{#if player.quality.version}<Button variant="light" onclick={() => player.setQuality('original')}>Play the original</Button>{/if}
+					</div>
+				</div>
+			</div>
+		{:else if choosing}
+			<ResumePrompt {playback} onresume={() => begin(playback.resumePosition)} onrestart={() => begin(0)} />
+		{:else if player.waiting && player.playing}
+			<div class="pointer-events-none absolute inset-0 grid place-items-center" role="status" aria-label="Loading video"><LoaderCircle size={52} class="animate-spin" /></div>
+		{:else if !player.playing}
+			<div class="pointer-events-none absolute inset-0 grid place-items-center">
+				<button class="pointer-events-auto grid size-20 place-items-center bg-burgundy text-ivory transition-colors hover:bg-burgundy-deep" aria-label={player.ended ? 'Watch again' : 'Play'} onclick={() => player.toggle()}>
+					{#if player.ended}<RotateCcw size={32} />{:else}<Play size={34} fill="currentColor" />{/if}
+				</button>
+			</div>
+		{/if}
+
+		<div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-night via-night/85 to-transparent px-3 pt-10 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-opacity sm:px-5 {showControls ? '' : 'pointer-events-none opacity-0'}" inert={choosing || Boolean(player.error)}>
+			{#if settings}<SettingsPanel {player} />{/if}
+			<SeekPreview {player} disabled={settings}>
+				<input
+					type="range" class="seek" min="0" max={player.duration} step="1" value={player.position}
+					style:--filled="{(player.position / player.duration) * 100}%"
+					aria-label="Seek" aria-valuetext="{timecode(player.position)} of {timecode(player.duration)}"
+					oninput={(e) => player.seek(e.currentTarget.valueAsNumber)}
+				/>
+			</SeekPreview>
+			<div class="flex items-center gap-1">
+				<button class={control} aria-label={player.playing ? 'Pause' : 'Play'} onclick={() => player.toggle()}>
+					{#if player.playing}<Pause size={24} fill="currentColor" />{:else}<Play size={24} fill="currentColor" />{/if}
+				</button>
+				<button class={control} aria-label="Back 10 seconds" onclick={() => player.skip(-10)}><RotateCcw size={21} /></button>
+				<button class={control} aria-label="Forward 10 seconds" onclick={() => player.skip(10)}><RotateCw size={21} /></button>
+				<div class="hidden items-center sm:flex">
+					<button class={control} aria-label={player.muted ? 'Unmute' : 'Mute'} onclick={() => player.toggleMute()}>
+						{#if player.muted || player.volume === 0}<VolumeX size={22} />{:else}<Volume2 size={22} />{/if}
+					</button>
+					<input type="range" class="seek w-24!" min="0" max="1" step="0.05" value={player.muted ? 0 : player.volume} style:--filled="{(player.muted ? 0 : player.volume) * 100}%" aria-label="Volume" oninput={(e) => player.setVolume(e.currentTarget.valueAsNumber)} />
+				</div>
+				<p class="numerals ml-2 text-sm whitespace-nowrap sm:ml-4">{timecode(player.position)}<span class="text-ivory/75">{' / '}{timecode(player.duration)}</span></p>
+				<div class="ml-auto flex">
+					<button class="{control} hidden! sm:grid!" aria-label="Subtitles" aria-pressed={player.subtitles.selected !== 'off'} disabled={!playback.subtitles.length} onclick={() => player.subtitles.toggle()}>
+						{#if player.subtitles.selected === 'off'}<CaptionsOff size={22} />{:else}<Captions size={22} class="text-mustard" />{/if}
+					</button>
+					<button class={control} aria-label="Playback settings" aria-expanded={settings} aria-controls="player-settings" onclick={() => (settings = !settings)}><Settings size={22} /></button>
+					<button class={control} aria-label="Mini player" title="Mini player (Esc)" onclick={shrink}><Minimize2 size={21} /></button>
+					<button class={control} aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} onclick={toggleFullscreen}>{#if fullscreen}<Minimize size={22} />{:else}<Maximize size={22} />{/if}</button>
 				</div>
 			</div>
 		</div>
-	{:else if choosing}
-		<ResumePrompt {playback} onresume={() => begin(playback.resumePosition)} onrestart={() => begin(0)} />
-	{:else if player.waiting && player.playing}
-		<div class="pointer-events-none absolute inset-0 grid place-items-center" role="status" aria-label="Loading video"><LoaderCircle size={52} class="animate-spin" /></div>
-	{:else if !player.playing}
-		<div class="pointer-events-none absolute inset-0 grid place-items-center">
-			<button class="pointer-events-auto grid size-20 place-items-center bg-burgundy text-ivory transition-colors hover:bg-burgundy-deep" aria-label={player.ended ? 'Watch again' : 'Play'} onclick={() => player.toggle()}>
-				{#if player.ended}<RotateCcw size={32} />{:else}<Play size={34} fill="currentColor" />{/if}
-			</button>
-		</div>
 	{/if}
-
-	<div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-night via-night/85 to-transparent px-3 pt-10 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-opacity sm:px-5 {showControls ? '' : 'pointer-events-none opacity-0'}" inert={choosing || Boolean(player.error)}>
-		{#if settings}<SettingsPanel {player} />{/if}
-		<SeekPreview {player} disabled={settings}>
-			<input
-				type="range" class="seek" min="0" max={player.duration} step="1" value={player.position}
-				style:--filled="{(player.position / player.duration) * 100}%"
-				aria-label="Seek" aria-valuetext="{timecode(player.position)} of {timecode(player.duration)}"
-				oninput={(e) => player.seek(e.currentTarget.valueAsNumber)}
-			/>
-		</SeekPreview>
-		<div class="flex items-center gap-1">
-			<button class={control} aria-label={player.playing ? 'Pause' : 'Play'} onclick={() => player.toggle()}>
-				{#if player.playing}<Pause size={24} fill="currentColor" />{:else}<Play size={24} fill="currentColor" />{/if}
-			</button>
-			<button class={control} aria-label="Back 10 seconds" onclick={() => player.skip(-10)}><RotateCcw size={21} /></button>
-			<button class={control} aria-label="Forward 10 seconds" onclick={() => player.skip(10)}><RotateCw size={21} /></button>
-			<div class="hidden items-center sm:flex">
-				<button class={control} aria-label={player.muted ? 'Unmute' : 'Mute'} onclick={() => player.toggleMute()}>
-					{#if player.muted || player.volume === 0}<VolumeX size={22} />{:else}<Volume2 size={22} />{/if}
-				</button>
-				<input type="range" class="seek w-24!" min="0" max="1" step="0.05" value={player.muted ? 0 : player.volume} style:--filled="{(player.muted ? 0 : player.volume) * 100}%" aria-label="Volume" oninput={(e) => player.setVolume(e.currentTarget.valueAsNumber)} />
-			</div>
-			<p class="numerals ml-2 text-sm whitespace-nowrap sm:ml-4">{timecode(player.position)}<span class="text-ivory/75">{' / '}{timecode(player.duration)}</span></p>
-			<div class="ml-auto flex">
-				<button class="{control} hidden! sm:grid!" aria-label="Subtitles" aria-pressed={player.subtitles.selected !== 'off'} disabled={!playback.subtitles.length} onclick={() => player.subtitles.toggle()}>
-					{#if player.subtitles.selected === 'off'}<CaptionsOff size={22} />{:else}<Captions size={22} class="text-mustard" />{/if}
-				</button>
-				<button class={control} aria-label="Playback settings" aria-expanded={settings} aria-controls="player-settings" onclick={() => (settings = !settings)}><Settings size={22} /></button>
-				<button class={control} aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} onclick={toggleFullscreen}>{#if fullscreen}<Minimize size={22} />{:else}<Maximize size={22} />{/if}</button>
-			</div>
-		</div>
-	</div>
 </div>
 
 <style>

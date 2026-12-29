@@ -36,7 +36,7 @@ routes → components → stores / player → services → api.ts → Go API
 
 ### Player
 
-`player/engine.ts` defines `PlaybackEngine`, which works in *film time*. `DirectPlayEngine` plays uploaded files as they are. Without storage, `DemoReelEngine` loops a 95-second reel for the film's full length, so seeking and resuming act as they will with real media. `player/controller.svelte.ts` holds state and saves progress; the Svelte components only draw controls. `player/preview.svelte.ts` reads the pictures shown over the timeline in the browser, through a second silent video on the same source.
+`player/engine.ts` defines `PlaybackEngine`, which works in *film time*. `DirectPlayEngine` plays uploaded files as they are. Without storage, `DemoReelEngine` loops a 95-second reel for the film's full length, so seeking and resuming act as they will with real media. `player/controller.svelte.ts` holds state and saves progress; the Svelte components only draw controls. `PlayerHost` in the root layout keeps the player alive between pages, which is how the mini player goes on while browsing; `stores/cinema.svelte.ts` holds the film being shown. `player/preview.svelte.ts` reads the pictures shown over the timeline in the browser, through a second silent video on the same source.
 
 ## Path to production
 
