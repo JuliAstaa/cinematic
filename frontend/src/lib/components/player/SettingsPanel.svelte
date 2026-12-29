@@ -3,6 +3,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import { SPEEDS, type PlayerController } from '#lib/player/controller.svelte.ts';
 	import OptionGroup from './OptionGroup.svelte';
+	import QualityOptions from './QualityOptions.svelte';
 	let { player }: { player: PlayerController } = $props();
 	const { playback, subtitles } = $derived(player);
 	const timing = $derived(subtitles.offset === 0 ? 'As in the file' : `${Math.abs(subtitles.offset)} s ${subtitles.offset > 0 ? 'later' : 'earlier'}`);
@@ -10,7 +11,7 @@
 	const speeds = SPEEDS.map((s) => ({ id: String(s), label: s === 1 ? 'Normal' : `${s}×` }));
 </script>
 
-<div id="player-settings" class="absolute right-3 bottom-full mb-2 max-h-[min(30rem,calc(100dvh-11rem))] w-[min(36rem,calc(100vw-1.5rem))] overflow-y-auto border border-ivory/40 bg-night p-5 text-ivory shadow-print">
+<div id="player-settings" class="absolute right-3 bottom-full mb-2 max-h-[min(36rem,calc(100dvh-11rem))] w-[min(36rem,calc(100vw-1.5rem))] overflow-y-auto border border-ivory/40 bg-night p-5 text-ivory shadow-print">
 	<div class="grid gap-x-8 gap-y-6 sm:grid-cols-2">
 		<div>
 			<OptionGroup title="Subtitles" options={[{ id: 'off', label: 'Off' }, ...playback.subtitles]} value={subtitles.selected} onselect={(id) => void subtitles.select(id)} />
@@ -25,7 +26,7 @@
 			{/if}
 		</div>
 		<OptionGroup title="Audio" options={playback.audioTracks} value={player.audio} onselect={(id) => (player.audio = id)} />
-		<OptionGroup title="Quality" options={playback.qualities} value={player.quality} onselect={(id) => (player.quality = id)} />
+		<QualityOptions {player} />
 		<OptionGroup title="Speed" options={speeds} value={String(player.speed)} onselect={(id) => player.setSpeed(Number(id))} />
 	</div>
 	{#if playback.source.type === 'demo'}

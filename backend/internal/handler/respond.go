@@ -9,6 +9,7 @@ import (
 
 	"cinematheque/internal/repository"
 	"cinematheque/internal/service"
+	"cinematheque/internal/transcode"
 )
 
 // Successful responses are {"data": ..., "meta": ...}.
@@ -70,6 +71,11 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		WriteError(w, http.StatusNotImplemented, "no_online_subtitles", "Online subtitles are not set up on this server.")
 	case errors.Is(err, service.ErrNoStorage):
 		WriteError(w, http.StatusNotImplemented, "no_storage", "File storage is not set up on this server.")
+	case errors.Is(err, transcode.ErrBusy):
+		w.Header().Set("Retry-After", "15")
+		WriteError(w, http.StatusServiceUnavailable, "converter_busy", "The server is already converting as many films as it can. Choose Original quality, or try again later.")
+	case errors.Is(err, transcode.ErrSuperseded):
+		WriteError(w, http.StatusServiceUnavailable, "superseded", "A newer request replaced this one.")
 	case errors.Is(err, service.ErrNotReady):
 		WriteError(w, http.StatusConflict, "media_not_ready", "This film's media file is not ready to play yet.")
 	default:

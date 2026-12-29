@@ -23,6 +23,8 @@ type FileStore interface {
 	Put(ctx context.Context, key string, r io.Reader, size int64, contentType string) error
 	Open(ctx context.Context, key string) (io.ReadSeekCloser, error)
 	Delete(ctx context.Context, key string) error
+	// Link returns a temporary address from which other programs can read a file.
+	Link(ctx context.Context, key string) (string, error)
 }
 
 var contentTypes = map[string]string{"MP4": "video/mp4", "MKV": "video/x-matroska"}
@@ -84,6 +86,9 @@ func (s *Service) discard(ctx context.Context, key string) error {
 	if s.Files == nil || !strings.HasPrefix(key, "films/") {
 		return nil
 	}
+	if s.Converter != nil {
+		s.Converter.Release(key)
+	}
 	// Finish even if the browser has gone, or the file would be left behind.
 	ctx = context.WithoutCancel(ctx)
 	// Storage makes a deletion wait while someone is still watching the file.
@@ -122,13 +127,26 @@ func (s *Service) OpenFile(ctx context.Context, movieID string) (File, error) {
 
 func stored(f model.MediaFile) bool { return strings.HasPrefix(f.StoragePath, "films/") }
 
-// StoredFiles plays uploaded films straight from storage (Direct Play).
-type StoredFiles struct{}
+// StoredFiles plays uploaded films straight from storage (Direct Play), and offers
+// smaller versions when there is a converter.
+type StoredFiles struct {
+	Files     FileStore
+	Converter Converter
+}
 
-func (StoredFiles) Resolve(ctx context.Context, m model.Movie, f model.MediaFile) (Stream, error) {
+func (x StoredFiles) Resolve(ctx context.Context, m model.Movie, f model.MediaFile) (Stream, error) {
 	if !stored(f) {
 		return Stream{}, ErrNotReady
 	}
 	only := []model.Track{{ID: "original", Label: "Original"}}
-	return Stream{Source: model.StreamSource{Type: "direct", URL: "/api/v1/movies/" + m.ID + "/stream"}, Subtitles: []model.Track{}, AudioTracks: only, Qualities: only}, nil
+	base := "/api/v1/movies/" + m.ID
+	out := Stream{Source: model.StreamSource{Type: "direct", URL: base + "/stream"}, Subtitles: []model.Track{}, AudioTracks: only, Qualities: only}
+	if x.Converter == nil {
+		return out, nil
+	}
+	// A file that cannot be examined cannot be converted either, but may still play as it is.
+	if info, err := x.Converter.Probe(ctx, f.StoragePath, link(x.Files, f.StoragePath)); err == nil {
+		out.Duration, out.Source.ConvertedURL, out.Qualities = info.Duration, base+"/converted", qualities(info.Height)
+	}
+	return out, nil
 }

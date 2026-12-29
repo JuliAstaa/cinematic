@@ -22,6 +22,7 @@ import (
 	"cinematheque/internal/router"
 	"cinematheque/internal/service"
 	"cinematheque/internal/storage"
+	"cinematheque/internal/transcode"
 	"cinematheque/internal/wikipedia"
 )
 
@@ -122,7 +123,7 @@ func open(ctx context.Context, cfg config.Config, log *slog.Logger) (service.Dep
 		return deps, nil, fmt.Errorf("open PostgreSQL at %s: %w", cfg.Database.Host, err)
 	}
 	deps.Movies, deps.Media, deps.Subtitles, deps.Users, deps.Watchlist, deps.Progress, deps.Activity = s.Movies(), s.Media(), s.Subtitles(), s.Users(), s.Watchlist(), s.Progress(), s.Activity()
-	deps.Streams, deps.Files, deps.Metadata = service.StoredFiles{}, files, wikipedia.New()
+	deps.Files, deps.Metadata = files, wikipedia.New()
 	deps.OnlineSubtitles = opensubtitles.New()
 	if cfg.SampleData {
 		n, err := mock.CopySamples(ctx, s.Movies())
@@ -133,5 +134,16 @@ func open(ctx context.Context, cfg config.Config, log *slog.Logger) (service.Dep
 		log.Info("sample films added", "count", n)
 	}
 	log.Info("using PostgreSQL and MinIO", "database", cfg.Database.Host, "storage", cfg.ObjectStore.Endpoint, "bucket", cfg.ObjectStore.Bucket)
-	return deps, s.Close, nil
+	stop := s.Close
+	if cfg.ConvertLimit > 0 && len(os.Args) == 1 { // not for one-off commands
+		converter, err := transcode.New(cfg.ConvertDir, cfg.ConvertLimit, log)
+		if err != nil {
+			log.Warn("films play in their original quality only", "reason", err)
+		} else {
+			deps.Converter = converter
+			stop = func() { converter.Close(); s.Close() }
+		}
+	}
+	deps.Streams = service.StoredFiles{Files: files, Converter: deps.Converter}
+	return deps, stop, nil
 }

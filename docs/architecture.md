@@ -43,9 +43,12 @@ routes → components → stores / player → services → api.ts → Go API
 | Next step | Where it goes | What stays the same |
 | --- | --- | --- |
 | **Resumable uploads** | `service/files.go`. An interrupted upload currently starts over | Media records |
-| **FFmpeg** | A worker that probes stored files, fills in resolution and codecs, and converts what browsers cannot play | Media pages |
-| **HLS** | A `service.StreamResolver` that picks `direct` or `hls` by codec, and an `HlsEngine` in `createEngine` | Player controls, progress |
+| **Media details** | A worker that probes stored files and fills in resolution and codecs | Media pages |
 | **Persistent sessions** | Move `service/sessions.go` behind a repository, so restarts do not sign people out | Cookie, login page |
 | **HTTPS** | A domain or internal certificate in `frontend/Caddyfile`; containers are described in [deployment](deployment.md) | Everything else |
 
-`player/subtitles.svelte.ts` loads and times subtitles. The demo reel also offers sample lines from `lib/mock/subtitles.ts`. Audio tracks and quality levels should be applied inside the engine; today those choices are only stored in the controller.
+`player/subtitles.svelte.ts` loads and times subtitles. The demo reel also offers sample lines from `lib/mock/subtitles.ts`. The choice of audio track is only stored in the controller today.
+
+### Quality
+
+`original` is the stored file. For anything else, `ConvertedEngine` plays HLS (through hls.js, or natively on iPhones) from `internal/transcode`. The playlist lists the whole film in four-second pieces, but FFmpeg only makes those around the viewer: it runs about 48 seconds ahead, is suspended there, and starts again elsewhere after a jump. Pieces are deleted as the viewer moves on. A conversion ends after 90 seconds without requests, or after 15 if another viewer needs its place.

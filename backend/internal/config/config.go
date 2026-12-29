@@ -3,6 +3,7 @@ package config
 
 import (
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -28,6 +29,8 @@ type Config struct {
 	AdminPassword   string // used once, when there are no accounts yet
 	SecureCookies   bool   // set when the site is served over HTTPS
 	TrustProxy      bool   // take client addresses from X-Forwarded-For
+	ConvertDir      string // holds the pieces of films being converted
+	ConvertLimit    int    // conversions at once; 0 turns converting off
 }
 
 // Load returns the configuration, with defaults suited to local development.
@@ -46,12 +49,21 @@ func Load() Config {
 		AdminPassword:   os.Getenv("CINEMATHEQUE_ADMIN_PASSWORD"),
 		SecureCookies:   env("CINEMATHEQUE_SECURE_COOKIES", "false") == "true",
 		TrustProxy:      env("CINEMATHEQUE_TRUST_PROXY", "false") == "true",
+		ConvertDir:      env("CINEMATHEQUE_CONVERT_DIR", os.TempDir()),
+		ConvertLimit:    number("CINEMATHEQUE_CONVERT_LIMIT", 2),
 	}
 }
 
 func env(key, fallback string) string {
 	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
 		return v
+	}
+	return fallback
+}
+
+func number(key string, fallback int) int {
+	if n, err := strconv.Atoi(env(key, "")); err == nil {
+		return n
 	}
 	return fallback
 }

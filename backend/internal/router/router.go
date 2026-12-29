@@ -43,6 +43,8 @@ func New(h *handler.Handler, cfg config.Config, log *slog.Logger) (http.Handler,
 	api.HandleFunc("GET /api/v1/movies/{id}", h.GetMovie)
 	api.HandleFunc("GET /api/v1/movies/{id}/playback", h.Playback)
 	api.HandleFunc("GET /api/v1/movies/{id}/stream", h.Stream)
+	api.HandleFunc("GET /api/v1/movies/{id}/converted/{player}/{quality}/{name}", h.Converted)
+	api.HandleFunc("DELETE /api/v1/movies/{id}/converted/{player}", h.LeaveConverted)
 	api.HandleFunc("GET /api/v1/movies/{id}/subtitles/{subtitle}", h.SubtitleCues)
 	api.HandleFunc("GET /api/v1/genres", h.Genres)
 	api.Handle("GET /api/v1/users", requireAdmin(http.HandlerFunc(h.Users)))

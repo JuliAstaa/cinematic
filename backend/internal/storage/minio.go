@@ -60,6 +60,15 @@ func (b *Bucket) Open(ctx context.Context, key string) (io.ReadSeekCloser, error
 	return o, nil
 }
 
+// Link signs an address for FFmpeg, which reads the file itself. It stays on the server.
+func (b *Bucket) Link(ctx context.Context, key string) (string, error) {
+	u, err := b.client.PresignedGetObject(ctx, b.name, key, 24*time.Hour, nil)
+	if err != nil {
+		return "", err
+	}
+	return u.String(), nil
+}
+
 func (b *Bucket) Delete(ctx context.Context, key string) error {
 	return b.client.RemoveObject(ctx, b.name, key, minio.RemoveObjectOptions{})
 }

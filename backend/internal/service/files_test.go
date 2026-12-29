@@ -21,6 +21,8 @@ func (busyFiles) Delete(ctx context.Context, _ string) error {
 	return ctx.Err()
 }
 
+func (busyFiles) Link(context.Context, string) (string, error) { return "", nil }
+
 type activityLog struct {
 	repository.Activity
 	notes []string

@@ -62,7 +62,9 @@ Everything except `/health` and signing in needs a session, including `/assets`.
 | `GET /genres` | `[{"name": "Drama", "count": 10}]` |
 | `GET /users` | Accounts; admin only, same as `/admin/users` |
 
-`source.type` in the playback reply is `demo` today. The client already handles `direct`, and `hls` is reserved.
+`source.type` in the playback reply is `direct`, or `demo` with mock data.
+
+When FFmpeg is installed, `source.convertedUrl` is set and `qualities` lists `original` and presets such as `720-4000` (picture height, then the most kilobits per second). `GET {convertedUrl}/{player}/{quality}/index.m3u8` is an HLS playlist of that version; any height from 240 to 2160 and rate from 200 to 40000 is accepted. `player` is any ID the player makes up; each has one conversion at a time, which `DELETE {convertedUrl}/{player}` ends early. `503 converter_busy` means the server's limit is reached.
 
 ## Per account
 

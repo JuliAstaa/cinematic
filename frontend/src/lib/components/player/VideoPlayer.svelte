@@ -35,6 +35,8 @@
 
 	const cue = $derived(player.subtitles.at(player.position));
 	const showControls = $derived(active || !player.playing || settings);
+	// Offered when the browser cannot play the file as uploaded.
+	const easier = $derived(player.quality.adjustable && !player.quality.version ? (playback.qualities.find((q) => q.id.startsWith('720-')) ?? playback.qualities[1]) : undefined);
 	const back = $derived(`/movies/${playback.movie.id}`);
 	const control = 'grid size-11 shrink-0 place-items-center transition-colors hover:bg-ivory/15 focus-visible:outline-mustard disabled:opacity-40';
 
@@ -80,7 +82,7 @@
 		wake();
 		const target = event.target as HTMLElement;
 		// Leave keys alone where a focused control already gives them a meaning.
-		if (target.matches('input') || (event.key === ' ' && target.closest('button, a'))) return;
+		if (target.matches('input, select') || (event.key === ' ' && target.closest('button, a'))) return;
 		const actions: Record<string, () => void> = {
 			' ': () => player.toggle(),
 			k: () => player.toggle(),
@@ -106,7 +108,7 @@
 	});
 </script>
 
-<svelte:window {onkeydown} onpagehide={() => player.save()} />
+<svelte:window {onkeydown} onpagehide={() => { player.save(); if (player.quality.version) player.leave(); }} />
 <svelte:document onfullscreenchange={() => (fullscreen = document.fullscreenElement === frame)} onvisibilitychange={() => document.hidden && player.save()} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
@@ -131,7 +133,11 @@
 			<div>
 				<h2 class="text-3xl font-bold">The film has stopped</h2>
 				<p class="mx-auto mt-2 max-w-md">{player.error}</p>
-				<div class="mt-6 flex justify-center gap-3"><Button onclick={onretry}>Try again</Button></div>
+				<div class="mt-6 flex flex-wrap justify-center gap-3">
+					{#if easier}<Button onclick={() => player.setQuality(easier.id)}>Play a converted version</Button>{/if}
+					<Button variant={easier ? 'light' : 'primary'} onclick={onretry}>Try again</Button>
+					{#if player.quality.version}<Button variant="light" onclick={() => player.setQuality('original')}>Play the original</Button>{/if}
+				</div>
 			</div>
 		</div>
 	{:else if choosing}

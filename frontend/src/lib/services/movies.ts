@@ -11,3 +11,7 @@ export const getMovie = (id: string) => get<MovieDetail>(movie(id));
 export const getFeatured = () => get<MovieDetail>('/movies/featured');
 export const listGenres = () => get<Genre[]>('/genres');
 export const getPlayback = (id: string) => get<Playback>(`${movie(id)}/playback`);
+
+/** Tells the server that a player no longer needs its converted film. Without it, the server waits a while. */
+export const leaveConversion = (convertedUrl: string, player: string) =>
+	request('DELETE', `${convertedUrl.replace(/^\/api\/v1/, '')}/${player}`, { keepalive: true }).catch(() => {});

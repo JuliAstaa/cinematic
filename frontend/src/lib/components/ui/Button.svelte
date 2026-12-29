@@ -3,7 +3,7 @@
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 
 	type Props = {
-		variant?: 'primary' | 'outline' | 'quiet' | 'danger';
+		variant?: 'primary' | 'outline' | 'light' | 'quiet' | 'danger';
 		size?: 'md' | 'sm';
 		children: Snippet;
 	} & (({ href: string } & HTMLAnchorAttributes) | ({ href?: undefined } & HTMLButtonAttributes));
@@ -13,6 +13,7 @@
 	const looks = {
 		primary: 'bg-burgundy text-ivory border-burgundy hover:bg-burgundy-deep hover:border-burgundy-deep',
 		outline: 'border-ink text-ink hover:bg-ink hover:text-ivory',
+		light: 'border-ivory/60 text-ivory hover:bg-ivory hover:text-ink', // on dark pages
 		quiet: 'border-transparent text-ink hover:border-ink/40',
 		danger: 'border-burgundy text-burgundy-deep hover:bg-burgundy hover:text-ivory'
 	};

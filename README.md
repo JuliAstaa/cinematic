@@ -2,7 +2,7 @@
 
 **The Vintage Film Archive.** A self-hosted library for watching and managing your own films, styled after 1980s and 1990s film magazines.
 
-A SvelteKit client and a Go REST API, with films and accounts in PostgreSQL and film files in MinIO. Without those two it runs on built-in **mock data**, which is the quickest way to try it. Film details and posters are looked up on Wikipedia, without an account or key. There is no transcoding yet: uploaded files play only if the browser supports them (MP4 with H.264 and AAC is safest).
+A SvelteKit client and a Go REST API, with films and accounts in PostgreSQL and film files in MinIO. Without those two it runs on built-in **mock data**, which is the quickest way to try it. Film details and posters are looked up on Wikipedia, without an account or key. Films play as uploaded, or in a smaller quality that FFmpeg makes while they are being watched. The second also plays files the browser does not support itself.
 
 ## Run it
 
@@ -56,6 +56,8 @@ The API tests use mock data. To run the same tests on PostgreSQL, set `CINEMATHE
 | `CINEMATHEQUE_SAMPLE_DATA` | API; `true` fills an empty database with sample films | `false` |
 | `CINEMATHEQUE_SECURE_COOKIES` | API; set `true` behind HTTPS | `false` |
 | `CINEMATHEQUE_TRUST_PROXY` | API; read client addresses from `CF-Connecting-IP` (Cloudflare Tunnel) or `X-Forwarded-For` | `false` |
+| `CINEMATHEQUE_CONVERT_LIMIT` | API; films converted to a smaller quality at once. `0` turns it off. Needs FFmpeg | `2` |
+| `CINEMATHEQUE_CONVERT_DIR` | API; holds the pieces being watched | System temp folder |
 | `CINEMATHEQUE_ALLOWED_ORIGINS` | API; other sites allowed to call it | ports 5180 and 4180 on `localhost` and `127.0.0.1` |
 | `VITE_API_URL` | Client, at build time | Empty: the same address as the site |
 

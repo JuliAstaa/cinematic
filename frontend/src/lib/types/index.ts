@@ -134,7 +134,8 @@ export interface SubtitleSearch {
 }
 export interface Playback {
 	movie: Movie;
-	source: { type: 'demo' | 'direct' | 'hls'; url: string };
+	/** `convertedUrl` is missing when the server cannot make smaller versions. */
+	source: { type: 'demo' | 'direct'; url: string; convertedUrl?: string };
 	duration: number;
 	resumePosition: number;
 	subtitles: Track[];

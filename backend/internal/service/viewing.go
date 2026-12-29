@@ -109,10 +109,10 @@ func (s *Service) ClearProgress(ctx context.Context, user model.User, movieID st
 type Stream struct {
 	Source                            model.StreamSource
 	Subtitles, AudioTracks, Qualities []model.Track
+	Duration                          float64 // seconds; zero when only the catalogue knows
 }
 
-// StreamResolver decides how a media file reaches the player. A future resolver
-// can return a direct file URL or an HLS playlist depending on codec support.
+// StreamResolver decides how a media file reaches the player.
 type StreamResolver interface {
 	Resolve(ctx context.Context, m model.Movie, f model.MediaFile) (Stream, error)
 }
@@ -157,6 +157,9 @@ func (s *Service) Playback(ctx context.Context, user model.User, movieID string)
 	}
 	out := model.Playback{Movie: m, Source: stream.Source, Duration: float64(m.Runtime * 60),
 		Subtitles: stream.Subtitles, AudioTracks: stream.AudioTracks, Qualities: stream.Qualities}
+	if stream.Duration > 0 {
+		out.Duration = stream.Duration
+	}
 	p, err := s.Progress.Get(ctx, user.ID, movieID)
 	if err != nil && !errors.Is(err, repository.ErrNotFound) {
 		return out, err

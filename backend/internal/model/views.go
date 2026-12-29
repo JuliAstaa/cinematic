@@ -53,12 +53,15 @@ type Track struct {
 }
 
 type StreamSource struct {
-	Type string `json:"type"` // demo | direct | hls
+	Type string `json:"type"` // demo | direct
 	URL  string `json:"url"`
+	// ConvertedURL is set when smaller versions can be made. A player adds
+	// /{player}/{quality}/index.m3u8, where player is an ID it makes up for itself.
+	ConvertedURL string `json:"convertedUrl,omitempty"`
 }
 
 // Playback is everything the player needs to start. The client picks an engine
-// from Source.Type, so adding Direct Play or HLS does not change this contract.
+// from Source.Type, so other kinds of source do not change this contract.
 type Playback struct {
 	Movie          Movie        `json:"movie"`
 	Source         StreamSource `json:"source"`

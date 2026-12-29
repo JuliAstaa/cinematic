@@ -33,6 +33,7 @@ type Deps struct {
 	Metadata        repository.Metadata
 	Streams         StreamResolver
 	Files           FileStore // nil simulates files
+	Converter       Converter // nil offers films only as they were uploaded
 	Now             model.Clock
 	StorageCapacity int64
 	HashIterations  int // PBKDF2 rounds; zero means the default

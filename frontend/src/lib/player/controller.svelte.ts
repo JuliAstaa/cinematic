@@ -1,8 +1,10 @@
 import { untrack } from 'svelte';
 import { assetUrl } from '#lib/services/api.ts';
 import { saveProgress } from '#lib/services/library.ts';
+import { leaveConversion } from '#lib/services/movies.ts';
 import type { Playback } from '#lib/types/index.ts';
-import { createEngine, type PlaybackEngine } from './engine.ts';
+import { ConvertedEngine, createEngine, type PlaybackEngine } from './engine.ts';
+import { Quality } from './quality.svelte.ts';
 import { Subtitles } from './subtitles.svelte.ts';
 
 const SAVE_EVERY = 10; // seconds of film between saves
@@ -19,9 +21,10 @@ export class PlayerController {
 	speed = $state(1);
 	error = $state('');
 	audio = $state('');
-	quality = $state('');
 
 	readonly subtitles: Subtitles;
+	readonly quality: Quality;
+	readonly #id = Math.random().toString(36).slice(2, 12); // tells the server which player is asking
 	#engine: PlaybackEngine | undefined;
 	#video: HTMLVideoElement | undefined;
 	#saved: number;
@@ -30,10 +33,10 @@ export class PlayerController {
 
 	constructor(readonly playback: Playback) {
 		this.subtitles = new Subtitles(playback);
+		this.quality = new Quality(playback);
 		this.position = this.#saved = playback.resumePosition;
 		this.#length = playback.duration;
 		this.audio = playback.audioTracks[0]?.id ?? '';
-		this.quality = playback.qualities[0]?.id ?? '';
 	}
 	get duration() {
 		return this.#length;
@@ -47,13 +50,7 @@ export class PlayerController {
 
 	#connect(video: HTMLVideoElement) {
 		this.#video = video;
-		try {
-			this.#engine = createEngine(video, this.playback, assetUrl(this.playback.source.url));
-		} catch (e) {
-			this.error = e instanceof Error ? e.message : 'This film cannot be played.';
-			return;
-		}
-		if (this.position) this.#engine.seek(this.position);
+		this.#open(video);
 
 		const on = {
 			play: () => {
@@ -81,11 +78,17 @@ export class PlayerController {
 				if (length) this.#length = length;
 			},
 			ratechange: () => (this.speed = video.playbackRate),
-			error: () =>
-				(this.error =
+			error: () => {
+				// Problems with a converted version are reported by its engine.
+				if (this.quality.version && !video.src) return;
+				this.#fail(
 					video.error?.code === MediaError.MEDIA_ERR_NETWORK
 						? 'The video could not be loaded. Check the connection to the server, then try again.'
-						: 'This browser could not play the file. It may use a format the browser does not support; MP4 with H.264 video and AAC sound works everywhere.')
+						: this.quality.adjustable && !this.quality.version
+							? 'This browser cannot play the file as it was uploaded.'
+							: 'This browser could not play the file. It may use a format the browser does not support; MP4 with H.264 video and AAC sound works everywhere.'
+				);
+			}
 		};
 		for (const [name, handler] of Object.entries(on)) video.addEventListener(name, handler);
 
@@ -97,7 +100,55 @@ export class PlayerController {
 			for (const [name, handler] of Object.entries(on)) video.removeEventListener(name, handler);
 			this.#engine?.destroy();
 			this.#engine = this.#video = undefined;
+			if (this.quality.version) this.leave();
 		};
+	}
+
+	/** Points the video at the chosen version, at the current moment of the film. */
+	#open(video: HTMLVideoElement) {
+		const { source } = this.playback;
+		const { version } = this.quality;
+		if (version) {
+			const url = assetUrl(`${source.convertedUrl}/${this.#id}/${version}/index.m3u8`);
+			const engine: PlaybackEngine = new ConvertedEngine(video, url, this.position, (message) => {
+				if (this.#engine === engine) this.#fail(message);
+			});
+			this.#engine = engine;
+			return;
+		}
+		this.#engine = createEngine(video, this.playback, assetUrl(source.url));
+		if (this.position) this.#engine.seek(this.position);
+	}
+	#fail(message: string) {
+		this.#video?.pause();
+		this.playing = this.waiting = false;
+		this.error = message;
+	}
+
+	/** Frees the server's converter. If the film goes on after all, it starts again by itself. */
+	leave() {
+		if (this.playback.source.convertedUrl) void leaveConversion(this.playback.source.convertedUrl, this.#id);
+	}
+
+	setQuality(id: string) {
+		this.#switch(() => this.quality.choose(id));
+	}
+	setLimits(height: number, kbps: number) {
+		this.#switch(() => this.quality.limit(height, kbps));
+	}
+	/** Changes the version without losing the place, the speed or whether the film is running. */
+	#switch(change: () => void) {
+		const before = this.quality.version;
+		change();
+		if (!this.#video || (before === this.quality.version && !this.error)) return;
+		const running = this.playing || this.error !== '';
+		const { speed } = this;
+		this.error = '';
+		this.#engine?.destroy();
+		if (before && !this.quality.version) this.leave();
+		this.#open(this.#video);
+		this.setSpeed(speed);
+		if (running) void this.play();
 	}
 
 	#tick() {
@@ -126,15 +177,27 @@ export class PlayerController {
 
 	async play() {
 		if (this.ended) this.seek(0);
+		const engine = this.#engine;
+		if (engine?.ready) {
+			this.playing = this.waiting = true;
+			await engine.ready;
+			// Paused, switched or closed while the source was being opened.
+			if (engine !== this.#engine || !this.playing) return;
+		}
 		try {
 			await this.#video?.play();
 		} catch (e) {
 			// Browsers may refuse to start without a click; the Play button stays available.
+			if (this.#video?.paused && engine === this.#engine) this.playing = this.waiting = false;
 			if (!(e instanceof DOMException && ['NotAllowedError', 'AbortError'].includes(e.name))) this.error = 'The video could not be played.';
 		}
 	}
 	toggle() {
-		if (this.playing) this.#video?.pause();
+		if (this.playing) {
+			// No event follows when the video had not started yet.
+			if (this.#video?.paused) this.playing = this.waiting = false;
+			this.#video?.pause();
+		}
 		else void this.play();
 	}
 	seek(seconds: number) {
@@ -158,6 +221,7 @@ export class PlayerController {
 		this.#video.muted = !this.muted;
 	}
 	setSpeed(value: number) {
-		if (this.#video) this.#video.playbackRate = value;
+		// The default too, because a new source goes back to it.
+		if (this.#video) this.#video.playbackRate = this.#video.defaultPlaybackRate = value;
 	}
 }

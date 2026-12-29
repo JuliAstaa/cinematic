@@ -28,6 +28,7 @@ type api struct {
 	// token is the session sent by default: the admin's.
 	token string
 	files *memoryFiles
+	made  *fakeConverter
 }
 
 const adminPassword, viewerPassword = "correct horse", "battery staple"
@@ -55,8 +56,9 @@ func start(t *testing.T, storage bool) *api {
 		deps.Movies, deps.Media, deps.Subtitles, deps.Users, deps.Watchlist, deps.Progress, deps.Activity = db.Movies(), db.Media(), db.Subtitles(), db.Users(), db.Watchlist(), db.Progress(), db.Activity()
 	}
 	if storage {
-		a.files = &memoryFiles{all: map[string][]byte{}}
-		deps.Files, deps.Streams = a.files, service.StoredFiles{}
+		a.files, a.made = &memoryFiles{all: map[string][]byte{}}, &fakeConverter{t: t}
+		deps.Files, deps.Converter = a.files, a.made
+		deps.Streams = service.StoredFiles{Files: a.files, Converter: deps.Converter}
 	}
 	svc := service.New(deps)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
