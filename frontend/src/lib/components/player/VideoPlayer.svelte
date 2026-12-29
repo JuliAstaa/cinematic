@@ -18,6 +18,7 @@
 	import type { Playback } from '#lib/types/index.ts';
 	import { timecode } from '#lib/utils/format.ts';
 	import ResumePrompt from './ResumePrompt.svelte';
+	import SeekPreview from './SeekPreview.svelte';
 	import SettingsPanel from './SettingsPanel.svelte';
 
 	let { playback, onretry }: { playback: Playback; onretry: () => void } = $props();
@@ -147,12 +148,14 @@
 
 	<div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-night via-night/85 to-transparent px-3 pt-10 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-opacity sm:px-5 {showControls ? '' : 'pointer-events-none opacity-0'}" inert={choosing || Boolean(player.error)}>
 		{#if settings}<SettingsPanel {player} />{/if}
-		<input
-			type="range" class="seek" min="0" max={player.duration} step="1" value={player.position}
-			style:--filled="{(player.position / player.duration) * 100}%"
-			aria-label="Seek" aria-valuetext="{timecode(player.position)} of {timecode(player.duration)}"
-			oninput={(e) => player.seek(e.currentTarget.valueAsNumber)}
-		/>
+		<SeekPreview {player} disabled={settings}>
+			<input
+				type="range" class="seek" min="0" max={player.duration} step="1" value={player.position}
+				style:--filled="{(player.position / player.duration) * 100}%"
+				aria-label="Seek" aria-valuetext="{timecode(player.position)} of {timecode(player.duration)}"
+				oninput={(e) => player.seek(e.currentTarget.valueAsNumber)}
+			/>
+		</SeekPreview>
 		<div class="flex items-center gap-1">
 			<button class={control} aria-label={player.playing ? 'Pause' : 'Play'} onclick={() => player.toggle()}>
 				{#if player.playing}<Pause size={24} fill="currentColor" />{:else}<Play size={24} fill="currentColor" />{/if}

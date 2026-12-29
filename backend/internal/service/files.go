@@ -76,6 +76,8 @@ func (s *Service) UploadFile(ctx context.Context, actor model.User, movieID, fil
 	return s.detail(ctx, m)
 }
 
+var discardTimeout = 10 * time.Second // shortened by tests
+
 // discard removes a stored file. A failure is written to the activity log rather than
 // returned, because the change that made the file unwanted has already succeeded.
 func (s *Service) discard(ctx context.Context, key string) error {
@@ -83,9 +85,11 @@ func (s *Service) discard(ctx context.Context, key string) error {
 		return nil
 	}
 	// Finish even if the browser has gone, or the file would be left behind.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	ctx = context.WithoutCancel(ctx)
+	// Storage makes a deletion wait while someone is still watching the file.
+	limited, cancel := context.WithTimeout(ctx, discardTimeout)
 	defer cancel()
-	if err := s.Files.Delete(ctx, key); err != nil {
+	if err := s.Files.Delete(limited, key); err != nil {
 		return s.record(ctx, "system", "Could not remove "+key+" from storage; delete it by hand", "System")
 	}
 	return nil
