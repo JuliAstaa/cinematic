@@ -55,7 +55,22 @@
 		else (video as HTMLVideoElement & { webkitEnterFullscreen?: () => void }).webkitEnterFullscreen?.();
 	}
 
+	// A control clicked with the mouse would keep the keyboard, so Space would press it
+	// again instead of pausing. Controls reached with Tab keep it.
+	function releaseKeys(event: MouseEvent) {
+		if (event.detail === 0) return; // pressed with a key
+		setTimeout(() => {
+			const focused = document.activeElement;
+			if (focused instanceof HTMLElement && frame?.contains(focused) && focused.matches('button, input[type=range], input[type=radio]')) focused.blur();
+		});
+	}
+
 	function onkeydown(event: KeyboardEvent) {
+		if (event.key === ' ' && choosing && event.target === document.body) {
+			event.preventDefault();
+			if (!event.repeat) begin(playback.resumePosition);
+			return;
+		}
 		if (choosing || player.error || event.metaKey || event.ctrlKey || event.altKey) return;
 		if (event.key === 'Escape' && settings) {
 			settings = false;
@@ -79,6 +94,8 @@
 		const action = actions[event.key];
 		if (!action) return;
 		event.preventDefault();
+		// Holding the key down must not flicker between playing and paused.
+		if (event.repeat && (event.key === ' ' || event.key === 'k')) return;
 		action();
 	}
 
@@ -91,8 +108,8 @@
 <svelte:window {onkeydown} onpagehide={() => player.save()} />
 <svelte:document onfullscreenchange={() => (fullscreen = document.fullscreenElement === frame)} onvisibilitychange={() => document.hidden && player.save()} />
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div bind:this={frame} class="relative h-dvh overflow-hidden bg-night text-ivory {showControls ? '' : 'cursor-none'}" onpointermove={wake} onfocusin={wake}>
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+<div bind:this={frame} class="relative h-dvh overflow-hidden bg-night text-ivory {showControls ? '' : 'cursor-none'}" onpointermove={wake} onfocusin={wake} onclick={releaseKeys}>
 	<!-- svelte-ignore a11y_media_has_caption, a11y_click_events_have_key_events -->
 	<video bind:this={video} {@attach player.attach} playsinline preload="auto" class="size-full object-contain" onclick={() => (settings ? (settings = false) : player.toggle())}></video>
 
